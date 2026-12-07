@@ -1,10 +1,18 @@
 # Changelog
 
+## 1.0.2-3 — 2026-12-07
+
+- Corretto l'avvio («An unknown error occurred with app …», nel registro del
+  Supervisor `exec: "/usr/bin/tini": no such file or directory`). Il
+  Supervisor rifiuta l'immagine base con digest (`tag@sha256:`) in
+  `build.yaml`, scartava il file e costruiva sulla propria base, senza
+  tvsign. `build.yaml` (deprecato) è rimosso: la base è fissata nel
+  Dockerfile.
+
 ## 1.0.2-2 — 2026-12-07
 
-- Corretta l'installazione: il Supervisor costruisce l'add-on senza BuildKit
-  e l'opzione `COPY --chmod` faceva fallire la build («An unknown error
-  occurred with app …»). I permessi ora si impostano con `RUN chmod`.
+- Permessi dei file di avvio impostati con `RUN chmod` invece di
+  `COPY --chmod`.
 
 ## 1.0.2-1 — 2026-12-05
 
