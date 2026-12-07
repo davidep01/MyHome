@@ -5,16 +5,17 @@
 
 /** Intercetta (una sola volta) il primo `click` in fase capture: è il «fantasma» del tocco che ha svegliato. */
 export function suppressNextClick(target: EventTarget, ttlMs = 700): () => void {
-  let done = false
+  let active = true
   const handler = (event: Event) => {
+    if (!active) return
     event.preventDefault()
     event.stopPropagation()
     cleanup()
   }
   const timer = setTimeout(() => cleanup(), ttlMs)
   function cleanup() {
-    if (done) return
-    done = true
+    if (!active) return
+    active = false
     clearTimeout(timer)
     target.removeEventListener('click', handler, true)
   }
