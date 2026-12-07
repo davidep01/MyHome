@@ -51,6 +51,8 @@
   --ok-green:          #15803d;
   --alert-orange:      #c2410c;
   --danger-red:        #dc2626;
+  --on-danger:         #ffffff; /* testo/icone sulla superficie d'emergenza */
+  --danger-solid:      #dc2626; /* superficie piena d'emergenza: bianco 4.8:1 */
   --offline-amber:     #b45309;
   --state-water:       #0891b2;
 
@@ -91,7 +93,7 @@
   --artwork-fade-2:    rgba(255, 255, 255, 0.42);
   --artwork-fade-3:    rgba(255, 255, 255, 0.88);
   --artwork-fade-4:    rgba(255, 255, 255, 0.98);
-  --glass-depth-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 4px rgba(25,35,55,.06), 0 12px 28px -16px rgba(25,35,55,.30);
+  --glass-depth-shadow: inset 0 1px 0 var(--glass-edge);
 
   /* Radius */
   --radius-card: 22px;
@@ -127,7 +129,7 @@
   --glass-backdrop-blur: 8px;
 
   --glass-edge: rgba(255,255,255,.92);
-  --glass-control-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 4px rgba(25,35,55,.08);
+  --glass-control-shadow: inset 0 1px 0 var(--glass-edge);
   --glass-sheet-shadow: 0 26px 64px -24px rgba(20,28,44,.32);
   --action-fill: #0066cc;
 }
@@ -164,6 +166,8 @@ html.dark {
   --ok-green:          #30d158;
   --alert-orange:      #ff9f0a;
   --danger-red:        #ff453a;
+  --on-danger:         #ffffff;
+  --danger-solid:      #d70015; /* bianco 5.7:1 (il rosso testo #ff453a non regge il bianco) */
   --offline-amber:     #ffd60a;
   --state-water:       #64d2ff;
 
@@ -194,12 +198,12 @@ html.dark {
   --artwork-fade-2:    rgba(18, 18, 20, 0.48);
   --artwork-fade-3:    rgba(28, 28, 30, 0.90);
   --artwork-fade-4:    rgba(28, 28, 30, 0.99);
-  --glass-depth-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 5px rgba(0,0,0,.28), 0 14px 30px -16px rgba(0,0,0,.78);
+  --glass-depth-shadow: inset 0 1px 0 var(--glass-edge);
 
   color-scheme: dark;
 
   --glass-edge: rgba(255,255,255,.22);
-  --glass-control-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 4px rgba(0,0,0,.22);
+  --glass-control-shadow: inset 0 1px 0 var(--glass-edge);
   --glass-sheet-shadow: 0 28px 72px -20px rgba(0,0,0,.78);
   --action-fill: #0066cc;
 }
@@ -379,8 +383,6 @@ html.dark .kiosk-color-canvas {
 }
 .perf-lite .card-enter { animation: none; }
 
-
-
 /* La fila globale ha un'altezza dedicata: azzera il minimo HomeKit della card
    senza alterare le card camera grandi nelle dashboard stanza. */
 .camera-monitoring-row--compact [data-widget-card] {
@@ -527,20 +529,9 @@ html.dark .kiosk-color-canvas {
   animation: media-live-pulse 1s ease-in-out infinite;
 }
 
-.media-card-generated-cover {
-  background:
-    radial-gradient(circle at 18% 28%, color-mix(in srgb, var(--media-cover-accent) 82%, white) 0%, transparent 30%),
-    linear-gradient(135deg, color-mix(in srgb, var(--media-cover-accent) 76%, #111827) 0%, #111827 72%);
-}
-
 @keyframes media-live-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: .45; transform: scale(.78); }
-}
-.media-live-dot { animation: media-live-pulse 1.5s ease-in-out infinite; }
-.perf-lite .media-live-dot { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .media-live-dot { animation: none; }
 }
 
 @keyframes wallbox-charge-pulse {
@@ -616,8 +607,8 @@ html.dark .kiosk-color-canvas {
 
 /* Bottoncino di controllo (±, play, ↑■↓): pillola di vetro con hairline. */
 .widget-card-control {
-  background: var(--widget-control);
-  box-shadow: inset 0 0 0 0.5px var(--hairline);
+  background: var(--fill-muted);
+  box-shadow: inset 0 0 0 1.5px var(--control-edge);
 }
 
 /* Knob dello slider inline: disco bianco con contatto minimo. */
@@ -626,9 +617,7 @@ html.dark .kiosk-color-canvas {
   height: 26px;
   border-radius: 999px;
   background: #fff;
-  box-shadow:
-    inset 0 0 0 0.5px rgba(0,0,0,0.08),
-    0 1px 4px rgba(17,21,28,0.18);
+  box-shadow: inset 0 0 0 1.5px var(--control-edge);
   transform: translate(-50%, -50%);
 }
 
@@ -1205,10 +1194,8 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
   }
 }
 
-
 /* Liquid Glass kiosk, 2026-10-03. Material, elevation and readability are
    shared; state colours belong to icons/controls, never full-card washes. */
-
 
 .kiosk-color-canvas, html.dark .kiosk-color-canvas { background: var(--canvas-page); }
 .widget-card-shell {
@@ -1227,7 +1214,7 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 .widget-card-compact .widget-card-identity { margin-top: 0; padding-top: 0; flex: 1; }
 .widget-card-identity p { overflow-wrap: anywhere; }
 .widget-card-inline-slider { width: clamp(100px, 26cqw, 220px); }
-.widget-card-control { background: var(--widget-control); color: var(--ink-secondary); box-shadow: var(--glass-control-shadow); }
+.widget-card-control { background: var(--fill-muted); color: var(--ink-secondary); box-shadow: inset 0 0 0 1.5px var(--control-edge); }
 .widget-card-primary-action { outline-offset: -3px; }
 .widget-card-shell:focus-within { outline: 3px solid var(--action-blue); outline-offset: 2px; }
 .widget-card-icon { box-shadow: inset 0 1px 0 var(--glass-edge); }
@@ -1284,16 +1271,11 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 }
 
 /* Compact media: action and copy share the same height budget. */
-.media-card-compact-control { z-index: 1; }
-.media-card-artwork > .media-card-generated-cover > span { max-height: 100%; overflow: hidden; }
-.media-card-artwork .media-card-generated-cover { background: var(--surface-elevated); }
 .group-card-horizontal { flex-direction: row; align-items: center; }
 .group-card-horizontal > :first-child { flex-shrink: 0; }
 .group-card-horizontal > :nth-child(2) { margin-top: 0; flex: 1; }
 .group-card-mini .widget-card-power-state { display: none; }
 @container (max-width: 360px) {
-  .media-card-generated-cover > span { width: 22%; }
-  .media-card-generated-cover > span > :not(:first-child) { display: none; }
   .group-card-horizontal { gap: 8px; }
   .group-card-horizontal > :first-child { flex-direction: row; align-items: center; gap: 8px; }
   .group-card-horizontal:not(.group-card-mini) > :first-child > :first-child { display: none; }
@@ -1316,63 +1298,7 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 
 .widget-card-climate[data-widget-size="M"] { padding: 12px; }
 
-
-/* The full media cover has its own unobscured region, in every appearance. */
-.widget-card-media { --media-cover-width: 34%; }
-.media-card-cover-frame { position: absolute; left: 12px; top: 12px; bottom: 12px; width: var(--media-cover-w, 34cqw); display: grid; place-items: center; }
-/* La copertina ha la sua proporzione (quadrata, locandina 2:3, fotogramma 16:9) in ogni orientamento. */
-.media-card-cover-art { position: relative; width: 100%; max-height: 100%; aspect-ratio: var(--media-cover-ratio, 1); overflow: hidden; border-radius: 12px; background: var(--fill-subtle); }
-.media-card-cover-image { position: absolute; width: 100%; height: 100%; object-fit: cover; transform: none; }
-.media-card-cover-loading { opacity: 0; pointer-events: none; }
-.media-card-cover-status { align-self: end; position: relative; max-width: 100%; padding: 3px 5px; font-size: 10px; background: var(--surface-elevated); color: var(--ink-secondary); }
-
-/* ---------------------------------------------------------------------------
-   Tessera «In riproduzione». Cover a sinistra (34%), testo a destra con una
-   fascia di 56px riservata al pulsante play/pausa della tessera (≥44px): il
-   testo non lo copre mai. Le righe si accendono per priorità secondo l'altezza
-   REALE della tessera (size-container del bento): titolo e dispositivo sempre,
-   avanzamento da 112px, artista/episodio da 104px, stato da 132px.
-   --------------------------------------------------------------------------- */
-.media-np {
-  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px;
-  /* Largo quanto lo spazio a destra della cover (34cqw + 12px di bordo + 12px di respiro). */
-  width: min(100%, calc(100cqw - var(--media-cover-w, 34cqw) - 36px)); height: 100%; min-width: 0; min-height: 0; margin-left: auto;
-  overflow: hidden; text-align: left;
-}
-.media-np-text { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-.media-np-text > p, .media-np-progress { padding-right: 52px; }
-.media-np-status { display: none; align-items: center; gap: 6px; min-width: 0; font-size: var(--card-label-size, 12px); line-height: var(--card-label-lh, 16px); font-weight: 600; color: var(--ink-tertiary); }
-.media-np-app { min-width: 0; font-weight: 400; }
-.media-np-title { font-size: var(--card-name-size, 15px); line-height: var(--card-name-lh, 20px); font-weight: 600; color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
-.media-np-detail { display: none; font-size: var(--card-state-size, 14px); line-height: var(--card-state-lh, 20px); color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.media-np-where { font-size: var(--card-state-size, 14px); line-height: var(--card-state-lh, 20px); color: var(--ink-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.media-np-progress { display: none; }
-.media-np-players { display: flex; flex-wrap: wrap; gap: 6px; }
-.media-np-chip { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0 12px; border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--ink-secondary); font-size: 13px; font-weight: 600; }
-.media-np-chip[aria-pressed='true'] { background: color-mix(in srgb, var(--action-blue) 16%, transparent); color: var(--action-blue); }
-.media-np-transport { display: flex; gap: 8px; }
-.media-np-transport button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--ink); }
-.media-np-chip:focus-visible, .media-np-transport button:focus-visible { outline: 2px solid var(--action-blue); outline-offset: 2px; }
-.media-np-mini .media-np-where { display: none; }
-.media-np-expanded { justify-content: flex-start; overflow: auto; overscroll-behavior: contain; }
-.media-np-expanded .media-np-status, .media-np-expanded .media-np-detail, .media-np-expanded .media-np-progress { display: block; }
-.media-np-expanded .media-np-status { display: flex; }
-.media-np-expanded .media-np-title { font-size: 17px; line-height: 24px; -webkit-line-clamp: 2; line-clamp: 2; }
-/* Dove l'altezza non è misurabile (contenitore solo-inline) restano le righe base. */
-@container (min-height: 104px) { .media-np-detail { display: block; } }
-@container (min-height: 150px) { .media-np-title { -webkit-line-clamp: 2; line-clamp: 2; } .media-np-text > .media-np-detail, .media-np-text > .media-np-where, .media-np-progress { padding-right: 0; } }
-@container (min-height: 112px) { .media-np-progress { display: block; } }
-@container (min-height: 132px) { .media-np-status { display: flex; } }
-/* Il nome dell'app solo se c'è larghezza: mai «In riproduzione · Strea…». */
-.media-np-app { display: none; }
-@container (min-width: 560px) { .media-np-app { display: inline; } }
-/* Segnaposto cover: icona media su superficie neutra, mai un rettangolo vuoto. */
-.media-card-cover-placeholder { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink-tertiary); }
-.media-card-cover-placeholder > svg { width: 40%; height: auto; max-width: 56px; }
-.media-card-cover-slow { position: absolute; right: 6px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-tertiary); animation: media-live-pulse 1.5s ease-in-out infinite; }
-.perf-lite .media-card-cover-slow { animation: none; }
-@media (prefers-reduced-motion: reduce) { .media-card-cover-slow { animation: none; } }
-
+/* Tessera «In riproduzione»: vedi src/styles/tile-media.css (NowPlayingCard). */
 
 /* Domus-inspired editor controls: one glass layer, semantic appearance, 44px touch. */
 .simi-editor-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--ink); transition: transform 120ms; }
@@ -1393,8 +1319,6 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 .simi-card-extras :focus-visible,.simi-stack-choice:focus-visible { outline:2px solid var(--action-blue); outline-offset:2px; }
 .widget-card-shell[data-widget-size="XS"] .widget-card-icon { flex-shrink:0; }
 @container (max-width:190px) { .widget-card-shell[data-widget-size="XS"] .widget-card-icon:has(~ div ~ div) { display:none; } }
-.media-card-expanded-content > :not(.simi-card-extras) { flex-shrink:0; }
-.media-card-expanded-content .simi-card-extras { flex:1; margin-top:8px; padding-top:8px; text-align:left; }
 .widget-card-shell[data-widget-size="L"] .widget-card-identity { flex-shrink:0; }
 .widget-card-shell[data-widget-size="L"] .simi-card-extras { flex:1; }
 @container (max-width:280px) {
@@ -1608,3 +1532,63 @@ html.perf-lite .widget-card-sending-ring { animation: none; }
   .climate-wide .climate-current-line { display: none; }
 }
 .simi-card-extras:empty { display:none; } /* D10: niente linea che separa il nulla */
+
+/* ---------------------------------------------------------------------------
+   Tessere · regole trasversali di superficie (revisione indipendente)
+   1) EMERGENZA — allarme scattato, perdita d'acqua, fumo/gas/CO rilevato
+      (status «triggered»): superficie piena `--danger-solid`, testo e glifo
+      bianchi, stato 17px/600. Mai in condizioni normali. L'inline
+      `--tile-accent` della shell va sovrascritto con !important.
+   2) MISURA VIVA — consumo, fotovoltaico, temperatura, umidità, batteria…
+      e serratura chiusa: superficie piena leggibile (non il grigio «spento»);
+      off/inattivo resta vetro. Solo opacity del riempimento, nessun
+      cambio di palette (l'inchiostro resta quello del tema).
+   --------------------------------------------------------------------------- */
+.widget-card-shell.widget-card-active[data-widget-status="triggered"]:not(.widget-card-media):not(.widget-card-has-media) {
+  --tile-accent: var(--on-danger) !important;
+  --widget-accent: var(--on-danger) !important;
+  --ink: var(--on-danger);
+  --ink-secondary: var(--on-danger);
+  --ink-tertiary: var(--on-danger);
+  --tile-primary: var(--on-danger);
+  --tile-secondary: var(--on-danger);
+  --tile-icon-off: var(--on-danger);
+  --widget-icon-ink: var(--on-danger);
+  --widget-icon-idle: color-mix(in srgb, var(--on-danger) 20%, transparent);
+  --widget-control: color-mix(in srgb, var(--on-danger) 22%, transparent);
+  --hairline: color-mix(in srgb, var(--on-danger) 35%, transparent);
+  --glass-edge: color-mix(in srgb, var(--on-danger) 30%, transparent);
+  border-color: var(--danger-solid);
+}
+.widget-card-shell.widget-card-active[data-widget-status="triggered"]:not(.widget-card-media):not(.widget-card-has-media) .widget-card-fill {
+  background: var(--danger-solid);
+  opacity: 1;
+}
+.widget-card-shell.widget-card-active[data-widget-status="triggered"] .card-state {
+  font-size: 17px; line-height: 22px; font-weight: 600;
+}
+.widget-card-shell:is(
+  [data-widget-type="energy"], [data-widget-type="solar"], [data-widget-type="temperature"],
+  [data-widget-type="humidity"], [data-widget-type="battery"], [data-widget-type="airQuality"],
+  [data-widget-type="water"], [data-widget-type="pool"], [data-widget-type="network"],
+  [data-widget-status="locked"], [data-widget-type="scene"], [data-widget-type="script"]
+):not(.widget-card-active):not(.widget-card-muted):not(.widget-card-has-media) .widget-card-fill {
+  background: var(--widget-fill);
+  opacity: 1;
+}
+
+/* Controlli secondari e slider: contorno percepibile ≥3:1 (WCAG 1.4.11) su
+   ogni superficie in entrambi i temi, senza ombre. Il token segue l'inchiostro
+   della tessera (chiara anche in dark quando accesa). */
+.widget-card-shell { --control-edge: color-mix(in srgb, var(--ink-secondary) 65%, transparent); }
+.widget-card-slider-track { background: color-mix(in srgb, var(--ink-secondary) 40%, transparent); box-shadow: inset 0 0 0 1px var(--control-edge); }
+
+/* Scena/script: il play è l'azione primaria della tessera → riempimento accento. */
+.widget-card-shell:is([data-widget-type="scene"], [data-widget-type="script"]) .widget-card-control:not(:disabled) {
+  background: var(--action-blue); color: var(--on-accent); box-shadow: none;
+}
+
+/* Emergenza: il titolo scende a 400 così lo stato (600) è la gerarchia. */
+.widget-card-shell.widget-card-active[data-widget-status="triggered"] :is(.widget-card-identity > p:not(.card-state), .card-name) {
+  font-weight: 400;
+}

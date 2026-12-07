@@ -127,3 +127,46 @@ describe('K08 categoria su switch/input_boolean', () => {
     }
   })
 })
+
+function sensorCard(entityId: string, state: string, attributes: Record<string, unknown>, type: RoomEntity['type'] = 'sensor') {
+  return mapEntityToWidgetCard(
+    { entity_id: entityId, state, attributes, last_changed: '', last_updated: '', context: { id: 't', parent_id: null, user_id: null } } as HassEntity,
+    { id: entityId, roomId: 'a', entityId, label: 'X', type, sortOrder: 0 },
+  )
+}
+
+describe('semantica trasversale delle tessere', () => {
+  it('fumo e perdita: testo che dice cosa succede, emergenza solo se rilevato', () => {
+    const ok = sensorCard('binary_sensor.fumo', 'off', { device_class: 'smoke' }, 'binary_sensor')
+    expect(ok).toMatchObject({ state: 'Nessun fumo', status: 'clear', isActive: false })
+    const smoke = sensorCard('binary_sensor.fumo', 'on', { device_class: 'smoke' }, 'binary_sensor')
+    expect(smoke).toMatchObject({ state: 'Fumo rilevato', status: 'triggered', isActive: true })
+    expect(sensorCard('binary_sensor.perdita', 'on', { device_class: 'moisture' }, 'binary_sensor')).toMatchObject({ state: "Perdita d'acqua", status: 'triggered' })
+    expect(sensorCard('binary_sensor.perdita', 'off', { device_class: 'moisture' }, 'binary_sensor').state).toBe('Nessuna perdita')
+  })
+
+  it('fotovoltaico, batteria auto, finestra e cancello hanno icone proprie', () => {
+    expect(sensorCard('sensor.fotovoltaico', '3.2', { device_class: 'power', unit_of_measurement: 'kW' }).family).toBe('solar')
+    const batt = sensorCard('sensor.auto_batteria', '64', { device_class: 'battery', unit_of_measurement: '%' })
+    expect(batt.Icon).not.toBe(sensorCard('sensor.auto', '10', { device_class: 'battery', unit_of_measurement: '%' }).Icon)
+    const window = sensorCard('binary_sensor.fin', 'on', { device_class: 'window' }, 'binary_sensor')
+    const door = sensorCard('binary_sensor.por', 'on', { device_class: 'door' }, 'binary_sensor')
+    expect(window.Icon).not.toBe(door.Icon)
+    expect(sensorCard('cover.cancello', 'closed', { device_class: 'gate' }, 'cover').Icon).not.toBe(window.Icon)
+  })
+
+  it('scena e script hanno icone diverse; serratura chiusa = «Chiusa» neutra', () => {
+    expect(sensorCard('scene.sera', 'unknown', {}, 'scene').Icon).not.toBe(sensorCard('script.sera', 'off', {}, 'script').Icon)
+    const lock = sensorCard('lock.porta', 'locked', {}, 'lock')
+    expect(lock).toMatchObject({ state: 'Chiusa', stateAccent: false, accentColor: widgetTones.neutral.color, isActive: false })
+  })
+
+  it('luce accesa: colore dell\'icona da rgb_color/color_temp, sempre leggibile', () => {
+    const rgb = mapEntityToWidgetCard({ ...light('on', 200), attributes: { brightness: 200, rgb_color: [255, 20, 60] } }, roomEntity)
+    expect(rgb.accentColor).toMatch(/^rgb\(/)
+    const warm = mapEntityToWidgetCard({ ...light('on', 200), attributes: { brightness: 200, color_temp_kelvin: 2700 } }, roomEntity)
+    expect(warm.accentColor).toMatch(/^rgb\(/)
+    const white = mapEntityToWidgetCard({ ...light('on', 200), attributes: { brightness: 200, rgb_color: [255, 255, 255] } }, roomEntity)
+    expect(white.accentColor).toBe(widgetTones.light.color)
+  })
+})

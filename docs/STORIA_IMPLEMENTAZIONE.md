@@ -306,3 +306,18 @@ Decisioni: [HOMEVIEW_ADR_2026-12-07.md](HOMEVIEW_ADR_2026-12-07.md) (D1 pression
 **Non ancora fatto (ADR §10)**: WP7 preferiti per stanza/`AdessoBand`/editor, WP8 categorie e viste, WP10 Personalizza e card regia, WP11 rendering mode (notte rossa, tinta, trasparente; `useAmbientNightMode` orfano da rimuovere), WP12 modalità ospiti (`useGuestMode` è uno stub), WP14 rimozione griglia legacy e `react-grid-layout`; quadrante «Modular» non registrato.
 
 **Da provare su hardware**: gesti dai bordi con Fully Kiosk; doppio tocco `far`→`near` e vicinanza da sensore; budget camere (tablet 2, TV 3+1) e carico snapshot su Ring/cloud; prestazioni del carosello su GPU mid-range; burn-in in `dim`; scrittura dal tablet (permesso ristretto, audit); app tvOS sulla TV reale (focus, video muto, firma e rinnovo tvsign).
+
+## Redesign delle tessere e Laboratorio widget (2026-12-07, branch `feat/widget-lab-redesign`)
+
+**Metodo**: laboratorio `/lab` con le tessere reali su entità simulate (`src/lab/`, comandi nel sandbox di `callService`, mai verso HA) → scatti Light/Dark a 1280×800 con righe reali da 120px → revisione visiva indipendente in sola lettura (matrice 100 punti) → correzioni per proprietario di file → nuova revisione. Tre giri.
+
+- **In riproduzione** (`nowplaying/NowPlayingCard.tsx`, `tile-media.css`, `src/lib/artworkPalette.ts`): artwork protagonista con la forma reale misurata (mai deformato o ritagliato), fondo dal colore dominante scurito a contrasto ≥7:1 col bianco, composizioni S/M/L autonome, trasporto solo se dichiarato, «Anche» con le miniature delle altre sessioni; tessera discreta da fermo. `nowPlaying` aggiunge `format` (brano, podcast, audiolibro, radio, film, episodio, video, canale); i video usano il fotogramma 16:9. Rimossi `MediaArtwork.tsx` e `MediaCardContent.tsx` e 65 righe di CSS orfano.
+- **Clima** (`ClimateCard.tsx`, `tile-climate.css`): temperatura nella zona icona, «Riscalda a 21°», stepper solo da acceso, segmented delle modalità supportate con selezione neutra.
+- **Videocamere** (`tile-camera.css`): immagine a tutta superficie, nome ed età del fotogramma in basso a sinistra, filo di contorno in Dark.
+- **Trasversali** (`index.css`, `WidgetCardBase.tsx`, `entityCard.ts`, `mapEntityToWidgetCard.ts`): niente ombre, emergenza unica in rosso pieno (`--danger-solid`, `--on-danger`), misure vive leggibili e non «spente», icone e testi semantici (fotovoltaico, batteria, porte/finestre/cancello/garage, scene/script, «Nessun fumo», serratura «Chiusa» neutra), luce accesa tinta col suo colore, controlli secondari con contorno da `--control-edge`. 11 chiavi icona nuove mappate in `CardIcon.swift`.
+
+**Punteggi del revisore indipendente** (prima → finale): Multimedia ~60–62 → 88 · Clima ~63–70 → 84 · Illuminazione 76 → 88 · Videocamere 52 → 80 · Sicurezza 63–70 → 89 · Energia 56 → 84 · Elettrodomestici 70 → 88 · Sensori 58 → 90 · Scene e automazioni 66 → 90 · Presenza e meteo 64 → 82. **Nessun settore a 95**: residui nel registro sotto.
+
+**Residui aperti**: clima spento senza un comando «Accendi» evidente in M; meteo L senza previsione; energia M senza informazione aggiuntiva (trend/kWh oggi); allarme inserito con tono neutro; sensori senza «da quanto»; scrim videocamere da verificare su fotogrammi chiari reali; nome lungo troncato in coda nel clima S; tessere TV non ridisegnate (solo icone e modello). Arricchimento artwork da servizi esterni (TMDB, API di streaming) non implementato: richiede chiavi e una scelta esplicita sulla privacy.
+
+**Evidenze**: scatti prima/finale in `output/widget-lab-2026-12-07/` (locale, non versionato).

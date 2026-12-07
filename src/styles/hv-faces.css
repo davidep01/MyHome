@@ -73,7 +73,6 @@
 /* ── Tessera «In riproduzione» nel quadrante Casa (blocco Telecamere e media) ──
    Il testo usa la scala 22/18 del quadrante (custom property della tessera): la copertina cede
    spazio al testo, mai il contrario. */
-.hv-modular-grid .widget-card-media { --media-cover-w: 28cqw; }
 /* ── fine blocco ── */
 
 /* Modular: la stessa geometria bento 2×2, widget informativi senza superficie. */

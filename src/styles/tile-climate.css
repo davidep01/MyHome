@@ -1,0 +1,81 @@
+/* Tessera Clima S/M/L (stile app Casa): la temperatura attuale è la zona
+   icona (e il comando on/off), accanto nome e stato. Solo token; nessuna
+   ombra; niente animazioni. I colori funzionali (--hot-red/--cold-blue) sono
+   già rimappati da index.css sulla superficie accesa/spenta di ogni tema. */
+.tc { display: flex; width: 100%; flex: 1 1 auto; height: 100%; min-width: 0; min-height: 0; flex-direction: column; justify-content: center; gap: 10px; }
+.tc-l { justify-content: space-between; gap: 10px; }
+.tc-head { display: flex; min-width: 0; align-items: center; gap: 12px; }
+
+.tc-temp {
+  position: relative; display: inline-flex; flex: none; align-items: baseline; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0 10px; box-sizing: border-box;
+  align-self: center; align-items: center;
+  border: 0; border-radius: var(--radius-inner);
+  color: var(--ink); background: var(--fill-subtle);
+  font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap;
+  cursor: pointer; touch-action: manipulation;
+  transition: transform var(--dur, 140ms) var(--spring, cubic-bezier(0.32, 0.72, 0, 1));
+}
+span.tc-temp { cursor: default; }
+.tc-temp[data-tone="heat"] { color: var(--hot-red); background: color-mix(in srgb, var(--hot-red) 9%, transparent); }
+.tc-temp[data-tone="cool"] { color: var(--cold-blue); background: color-mix(in srgb, var(--cold-blue) 9%, transparent); }
+.tc-temp:active:not(:disabled) { transform: scale(0.96); }
+.tc-temp:disabled { opacity: .55; cursor: default; }
+.tc-temp.is-sending:disabled { opacity: 1; cursor: progress; }
+.tc-temp:focus-visible { outline: 3px solid var(--action-blue); outline-offset: 2px; }
+.tc-num { font-size: 28px; line-height: 32px; }
+.tc-suffix { font-size: 28px; line-height: 32px; }
+.tc-suffix:not([data-short]) { font-size: 15px; margin-left: 2px; }
+.tc-stale { margin-left: 4px; align-self: center; }
+.tc-m .tc-num, .tc-m .tc-suffix[data-short] { font-size: 32px; line-height: 36px; }
+.tc-l .tc-num, .tc-l .tc-suffix[data-short] { font-size: 44px; line-height: 48px; }
+.tc-l .tc-temp { padding: 0 12px; min-height: 56px; }
+
+.tc-text { min-width: 0; flex: 1; }
+.tc-name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 15px; line-height: 20px; font-weight: 600; }
+.tc-state { margin: 2px 0 0; color: var(--ink-secondary); font-size: 14px; line-height: 18px; font-weight: 400; }
+.tc-state-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; }
+.tc-m .tc-state-text, .tc-l .tc-state-text { -webkit-line-clamp: 1; line-clamp: 1; }
+.tc-state.widget-card-availability { display: flex; }
+
+.tc-humidity { display: inline-flex; flex: none; align-items: center; gap: 4px; margin: 0; color: var(--ink-secondary); font-size: 14px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.tc-stepper { display: flex; flex: none; align-items: center; gap: 6px; }
+.tc-setpoint { display: flex; min-width: 60px; flex-direction: column; align-items: center; margin: 0; text-align: center; }
+.tc-setpoint-label { color: var(--ink-secondary); font-size: 13px; line-height: 16px; font-weight: 400; }
+.tc-setpoint-value { color: var(--ink); font-size: 22px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.tc-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
+.tc-extras { min-height: 0; flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.tc-extras:empty { display: none; }
+.tc-extras:has(> .simi-card-extras:empty:only-child) { display: none; }
+
+.tc-seg { display: grid; flex: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: auto; padding: 3px; border-radius: calc(var(--radius-inner) + 3px); background: var(--fill-subtle); }
+.tc-seg-btn {
+  display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 0 6px;
+  border: 2px solid transparent; border-radius: var(--radius-inner); background: transparent;
+  color: var(--ink-secondary); font-size: 13px; line-height: 16px; font-weight: 600; cursor: pointer; touch-action: manipulation;
+  transition: transform var(--dur, 140ms) var(--spring, cubic-bezier(0.32, 0.72, 0, 1));
+}
+span.tc-seg-btn { cursor: default; }
+.tc-seg-btn:active:not(:disabled) { transform: scale(0.96); }
+.tc-seg-btn:disabled { opacity: .55; cursor: default; }
+.tc-seg-btn:focus-visible { outline: 3px solid var(--action-blue); outline-offset: 1px; }
+/* Selezione = superficie piena neutra (come un segmented di sistema); il tono funzionale resta solo sull'icona. */
+.tc-seg-btn[data-active] { background: var(--tile-on-bg); color: var(--tile-on-primary); }
+.tc-seg-icon { flex: none; }
+.tc-seg-btn[data-active] .tc-seg-icon { color: color-mix(in srgb, var(--seg-tone) 70%, var(--tile-on-primary)); }
+.tc-seg-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Colonna stretta (S in verticale/tablet piccolo): temperatura sopra, testi sotto. */
+@container (max-width: 200px) {
+  .tc-s .tc-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .tc-s .tc-text { width: 100%; }
+  .tc-s .tc-state-text { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .tc-temp, .tc-seg-btn { transition: none; } }
+html.perf-lite .tc-temp, html.perf-lite .tc-seg-btn { transition: none; }
+
+/* −/+ : pillola di vetro propria, indipendente dalle regole globali del controllo. */
+.tc-stepper .widget-card-control { background: var(--widget-control); box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.tc-l .tc-row { margin-block: auto; }

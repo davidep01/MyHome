@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HassEntity } from 'home-assistant-js-websocket'
-import { formatClimateTemp, getClimateControls, getClimateVisualState } from './climate'
+import { climateSummary, climateTemperatureTone, formatClimateDegrees, formatClimateTemp, getClimateControls, getClimateVisualState } from './climate'
 
 function entity(state: string, attributes: Record<string, unknown> = {}): HassEntity {
   return {
@@ -38,5 +38,27 @@ describe('climate visual state', () => {
     expect(formatClimateTemp(null)).toBe('--°C')
     expect(formatClimateTemp('')).toBe('--°C')
     expect(formatClimateTemp(77, '°F')).toBe('77,0°F')
+  })
+})
+
+describe('tessera clima: riepilogo e gradi', () => {
+  const ent = (state: string, attributes: Record<string, unknown> = {}) => ({ entity_id: 'climate.x', state, attributes }) as never
+  it('riscalda a target', () => {
+    expect(climateSummary(getClimateVisualState(ent('heat', { hvac_action: 'heating' })), 21)).toBe('Riscalda a 21°')
+  })
+  it('raffresca in pausa', () => {
+    expect(climateSummary(getClimateVisualState(ent('cool', { hvac_action: 'idle' })), 24)).toBe('Raffresca a 24° · In pausa')
+  })
+  it('spento e non disponibile', () => {
+    expect(climateSummary(getClimateVisualState(ent('off')), 19)).toBe('Spento')
+    expect(climateSummary(getClimateVisualState(ent('unavailable')))).toBe('Non disponibile')
+  })
+  it('tono: neutro in pausa, caldo se riscalda', () => {
+    expect(climateTemperatureTone(getClimateVisualState(ent('heat', { hvac_action: 'heating' })))).toBe('heat')
+    expect(climateTemperatureTone(getClimateVisualState(ent('cool', { hvac_action: 'idle' })))).toBe('neutral')
+  })
+  it('gradi', () => {
+    expect(formatClimateDegrees(19.5, '°C')).toEqual({ number: '19,5', suffix: '°' })
+    expect(formatClimateDegrees(undefined)).toEqual({ number: '--', suffix: '°' })
   })
 })

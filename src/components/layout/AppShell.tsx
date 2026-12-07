@@ -35,6 +35,8 @@ const EntitiesPage = lazy(() => import('../../pages/EntitiesPage').then((m) => (
 const FunctionsPage = lazy(() => import('../../pages/FunctionsPage').then((m) => ({ default: m.FunctionsPage })))
 const SystemPage = lazy(() => import('../../pages/SystemPage').then((m) => ({ default: m.SystemPage })))
 const MemoryPage = lazy(() => import('../../pages/MemoryPage').then((m) => ({ default: m.MemoryPage })))
+// Laboratorio widget: dati simulati, mai collegato a Home Assistant.
+const WidgetLab = lazy(() => import('../../lab/WidgetLab').then((m) => ({ default: m.WidgetLab })))
 
 export function AppShell() {
   const path = usePathname()
@@ -44,6 +46,7 @@ export function AppShell() {
 
   // Explicit URLs always win. Pointer type only chooses the convenient landing
   // page at `/`; it must never make URL and rendered content disagree.
+  if (path === '/lab') return <Suspense fallback={null}><WidgetLab /></Suspense>
   if (kioskPath) return <KioskShell />
   if (managementPath) return <DesktopShell path={path} />
   if (path === '/') return isDesktop ? <DesktopShell path={path} /> : <KioskShell />

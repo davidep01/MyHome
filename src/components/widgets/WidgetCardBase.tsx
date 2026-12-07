@@ -1,5 +1,5 @@
 import { motion, type HTMLMotionProps } from 'framer-motion'
-import { AlertTriangle, Clock3, GripVertical, Lock, LockOpen, WifiOff } from 'lucide-react'
+import { AlertTriangle, CircleOff, Clock3, GripVertical, Lock, LockOpen, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ElementType, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { controlRange, snapControlValue } from '../../lib/controlRange'
@@ -212,7 +212,7 @@ export function WidgetCardIdentity({
           // Valori lunghi: si restringono fino al minimo di K05 (17px), poi troncano.
           style={value.length > 10 ? { fontSize: `clamp(17px, calc(100cqw / ${value.length * 0.68 + (unit?.length ?? 0) * 0.4}), var(--card-value-size))` } : undefined}>
           {value}
-          {unit && <span className="ml-0.5 align-baseline text-[length:max(12px,0.6em)] font-semibold text-[var(--ink-secondary)]">{unit}</span>}
+          {unit && <span className="ml-0.5 align-baseline text-[length:max(13px,0.6em)] font-semibold text-[var(--ink-secondary)]">{unit}</span>}
           {staleLabel && <><Clock3 size={14} className="ml-1 inline-block align-baseline text-[var(--ink-secondary)]" aria-hidden="true" /><span className="sr-only">, {staleLabel}</span></>}
         </p>
       )}
@@ -522,7 +522,7 @@ export function WidgetCardSlider({
       }}
       onBlur={commitKeyboard}
     >
-      <span className="absolute inset-x-0 top-1/2 h-[5px] -translate-y-1/2 rounded-full bg-[var(--fill-subtle)]" />
+      <span className="widget-card-slider-track absolute inset-x-0 top-1/2 h-[5px] -translate-y-1/2 rounded-full" />
       <span
         className="absolute left-0 top-1/2 h-[5px] -translate-y-1/2 rounded-full"
         style={{ width: `${pct}%`, background: color }}
@@ -641,13 +641,15 @@ export function WidgetCardSkeleton({ size = 'M' }: { size?: WidgetVisualSize }) 
  * testo apre comunque il dettaglio (diagnostica, attributi).
  */
 export function WidgetCardUnavailable({ title, offline = false, unknown = false, size = 'M', label, command }: { title: string; offline?: boolean; unknown?: boolean; size?: WidgetVisualSize; label?: string | null; command?: ReactNode }) {
+  // Un solo segnale d'avviso: il glifo sta nella riga di stato; la zona icona,
+  // quando manca il comando reale, resta un vuoto neutro (niente ⚠ doppio).
   const Icon = offline ? WifiOff : AlertTriangle
   const text = label ?? (offline ? 'Offline' : unknown ? 'Stato sconosciuto' : 'Non disponibile')
   return (
     <div className={cn("flex h-full", size === 'XS' ?"items-center gap-2" :"flex-col")}>
       {command ?? (
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--tile-icon-off)]" style={{ background: 'var(--widget-icon-idle)' }}>
-          <Icon size={17} aria-hidden="true" />
+          <CircleOff size={17} aria-hidden="true" />
         </div>
       )}
       <div className={cn("min-w-0", size === 'XS' ?"flex-1" :"mt-auto pt-2")}>
@@ -678,8 +680,8 @@ export function WidgetCardError({ title }: { title: string }) {
 export function WidgetCardEditOverlay({ size }: { size: WidgetVisualSize }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 rounded-[var(--radius-card)] border border-dashed border-[#0066cc]/45 bg-[#0066cc]/[0.035]">
-      <div className="absolute right-2 top-2 rounded-full bg-white/92 px-2 py-1 text-xs font-semibold text-[#0066cc] shadow-sm">{size}</div>
-      <div className="absolute bottom-2 left-1/2 flex h-8 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-white/92 text-[var(--ink-secondary)] shadow-sm">
+      <div className="absolute right-2 top-2 rounded-full bg-[var(--surface-elevated)] px-2 py-1 text-xs font-semibold text-[var(--action-blue)]">{size}</div>
+      <div className="absolute bottom-2 left-1/2 flex h-8 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--ink-secondary)]">
         <GripVertical size={17} />
       </div>
     </div>

@@ -87,3 +87,26 @@ describe('nowPlaying', () => {
     expect(nowPlayingWhere(p)).toBe('Soggiorno · Speaker')
   })
 })
+
+describe('nowPlayingFormat', () => {
+  const play = (attributes: Record<string, unknown>) =>
+    buildNowPlaying([{ entity_id: 'media_player.x', state: 'playing', attributes: { media_title: 'T', ...attributes } }]).primary!
+
+  it('distingue brani, podcast, radio e video', () => {
+    expect(play({ media_content_type: 'music', media_artist: 'A', media_duration: 200 }).format).toBe('song')
+    expect(play({ media_content_type: 'podcast' }).format).toBe('podcast')
+    expect(play({ media_content_type: 'music', media_artist: 'In diretta', app_name: 'TuneIn' }).format).toBe('radio')
+    expect(play({ media_content_type: 'music', source: 'Radio' }).format).toBe('radio')
+    // L'artista non decide: «Radiohead» o «Live» senza durata restano brani.
+    expect(play({ media_content_type: 'music', media_artist: 'Radiohead' }).format).toBe('song')
+    expect(play({ media_content_type: 'music', media_artist: 'Live' }).format).toBe('song')
+    expect(play({ media_content_type: 'video', entity_picture: '/x.jpg' }).format).toBe('video')
+    expect(play({ app_name: 'YouTube', entity_picture: '/x.jpg' }).format).toBe('video')
+    expect(play({ media_series_title: 'S', media_season: 1 }).format).toBe('episode')
+  })
+
+  it('i video usano la proporzione del fotogramma, non della locandina', () => {
+    expect(play({ media_content_type: 'video', entity_picture: '/x.jpg' }).artwork?.kind).toBe('frame')
+    expect(play({ media_content_type: 'movie', entity_picture: '/x.jpg' }).artwork?.kind).toBe('poster')
+  })
+})

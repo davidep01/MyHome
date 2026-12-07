@@ -95,7 +95,7 @@ export function DeviceCardExtras({ entity, disabled, command }: { entity: HassEn
     {controls}
     {battery !== undefined && <p className="text-[13px] text-[var(--ink-secondary)]">Batteria {battery}%</p>}
     {domain === 'sensor' && <SensorHistory entity={entity} />}
-    {!controls && domain !== 'sensor' && <p className="text-[13px] text-[var(--ink-secondary)]">Ultimo aggiornamento {new Date(entity.last_updated).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})} · dettagli con un tocco sulla card</p>}
+    {!controls && domain !== 'sensor' && <p className="text-[13px] text-[var(--ink-secondary)]">Ultimo aggiornamento {new Date(entity.last_updated).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</p>}
   </div>
 }
 

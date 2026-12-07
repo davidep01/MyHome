@@ -143,3 +143,34 @@ export function getClimateControls(entity?: HassEntity | null) {
 }
 
 export { snapControlValue as snapClimateTemperature }
+
+/** Gradi per la tessera: «19,5°» per °C (l'unità resta implicita), «72°F» / «295 K» altrimenti. */
+export function formatClimateDegrees(value: unknown, unit = '°C'): { number: string; suffix: string } {
+  const n = temperatureValue(value, unit)?.value
+  const number = n !== undefined ? n.toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) : '--'
+  return { number, suffix: unit === '°C' ? '°' : unit === 'K' ? ' K' : unit }
+}
+
+/** Tono funzionale della temperatura attuale: caldo solo se riscalda, freddo solo se raffresca. */
+export function climateTemperatureTone(visual: ReturnType<typeof getClimateVisualState>): 'heat' | 'cool' | 'neutral' {
+  if (visual.unavailable) return 'neutral'
+  if (visual.activeAction === 'heating') return 'heat'
+  if (visual.activeAction === 'cooling') return 'cool'
+  if (!visual.rawAction && visual.tone === 'heating') return 'heat'
+  if (!visual.rawAction && visual.tone === 'cooling') return 'cool'
+  return 'neutral'
+}
+
+const MODE_VERBS: Record<string, string> = { heat: 'Riscalda', cool: 'Raffresca', dry: 'Deumidifica', fan_only: 'Ventola', auto: 'Auto', heat_cool: 'Auto' }
+
+/** Riga di stato della tessera: «Riscalda a 21°», «Raffresca a 24° · In pausa», «Spento». */
+export function climateSummary(visual: ReturnType<typeof getClimateVisualState>, target?: number, unit = '°C'): string {
+  if (visual.unavailable) return 'Non disponibile'
+  if (visual.mode === 'off') return 'Spento'
+  const at = target !== undefined ? (() => { const d = formatClimateDegrees(target, unit); return ` a ${d.number}${d.suffix}` })() : ''
+  if (visual.activeAction === 'fan') return 'Ventila'
+  if (visual.activeAction) return `${visual.actionLabel}${visual.activeAction === 'drying' ? '' : at}`
+  const verb = MODE_VERBS[visual.mode] ?? getHvacModeLabel(visual.mode)
+  const paused = visual.rawAction === 'idle' ? ' · In pausa' : ''
+  return `${verb}${visual.mode === 'dry' || visual.mode === 'fan_only' ? '' : at}${paused}`
+}

@@ -62,6 +62,7 @@ File principali: `apps/tvos/project.yml` (XcodeGen, la fonte del progetto),
 | Preferiti stabili per stanza, taglie S/M/L e gruppi | ✅ | ✅ | `groupFavoritesBySection`, posizione bento dal kernel; taglia L occupa due righe. Senza config HomeView: seme dall'ordine esistente |
 | Fascia Adesso e categorie | ✅ | ✅ | `buildAdesso` / `buildCategories`; le palesate non spostano i preferiti |
 | Quadranti | ✅ | ✅ | Home Modular, Modular, Orologio digitale/analogico, Cornice, Meteo, Agenda, Videocamere; dati assenti omessi, precedente/successivo col telecomando |
+| Tessere ridisegnate (2026-12-07): In riproduzione con fondo ambientale, Clima con temperatura nella zona icona, videocamere a tutta superficie, emergenze in rosso pieno | ✅ | ⚠️ parziale | Il modello `nowPlaying` aggiunge `format` (campo nuovo, la TV lo ignora finché non lo usa); `artworkPalette.ts` è puro e riusabile dal kernel per il fondo ambientale TV. Le 11 nuove chiavi icona (`Sun`, `Battery*`, `DoorOpen/Closed`, `Columns2`, `Warehouse`, `Fence`, `ScrollText`, `Activity`) hanno il simbolo SF in `CardIcon.swift`. La composizione delle tessere TV non è cambiata |
 | Schede Casa / Quadranti / Videocamere / Controlli | ✅ shell | ✅ TabView nativa | Casa iniziale; focus e paginazione nativi |
 | Centro di controllo: luci, scene, suggerimenti, ospiti | ✅ | ✅ | servizi allowlisted, ottimismo e rollback |
 | Personalizza (preferiti/quadranti) | ✅ tablet e regia | ❌ sola lettura | editing dal tablet/regia; TV legge `devices[deviceId]` |

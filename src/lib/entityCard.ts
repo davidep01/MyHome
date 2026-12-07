@@ -21,15 +21,26 @@ import { displayName } from './displayName'
 
 /** Chiavi d'icona: nomi dei componenti del kiosk (lucide o animati). */
 export const CARD_ICON_KEYS = [
+  'Activity',
   'Battery',
+  'BatteryFull',
+  'BatteryLow',
+  'BatteryMedium',
   'CircleArrowUp',
+  'Columns2',
+  'DoorClosed',
+  'DoorOpen',
+  'Fence',
   'Gauge',
   'Home',
   'ListChecks',
+  'ScrollText',
   'Siren',
+  'Sun',
   'Timer',
   'ToggleRight',
   'UserRound',
+  'Warehouse',
   'Wifi',
   'AnimBell',
   'AnimBlinds',
@@ -195,12 +206,23 @@ function hasAny(text: string, words: string[]) {
   return words.some((word) => lower.includes(word))
 }
 
+/** Porta, finestra e basculante hanno glifi distinti; la porta mostra anche se è aperta. */
+function openingIcon(deviceClass: string, text: string, open: boolean): CardIconKey {
+  const dc = deviceClass.toLowerCase()
+  if (dc === 'window' || hasAny(text, ['finestra', 'window'])) return 'Columns2'
+  if (dc === 'garage_door' || hasAny(text, ['garage', 'basculante'])) return 'Warehouse'
+  return open ? 'DoorOpen' : 'DoorClosed'
+}
+
 function powerValue(entity?: HassEntity | null): number | undefined {
   return numericState(entity?.attributes?.current_power_w)
     ?? numericState(entity?.attributes?.wattage)
     ?? numericState(entity?.attributes?.power)
     ?? (String(entity?.attributes?.unit_of_measurement ?? '').toLowerCase() === 'w' ? numericState(entity?.state) : undefined)
 }
+
+/** Produzione fotovoltaica: «solar», «fotovoltaico», «pv» come parola (non «pvc»). */
+const SOLAR_RE = /solar|fotovoltaic|(^|[\s._-])pv([\s._-]|$)/
 
 function sensorFamily(entity?: HassEntity | null): WidgetFamily {
   const dc = String(entity?.attributes?.device_class ?? '').toLowerCase()
@@ -209,6 +231,7 @@ function sensorFamily(entity?: HassEntity | null): WidgetFamily {
   if (dc === 'temperature') return 'temperature'
   if (dc === 'humidity') return 'humidity'
   if (dc === 'battery') return 'battery'
+  if (SOLAR_RE.test(`${id} ${entity?.attributes?.friendly_name ?? ''}`.toLowerCase())) return 'solar'
   if (dc === 'power' || dc === 'energy' || ['w', 'kw', 'kwh'].includes(unit)) return 'energy'
   if (dc === 'water' || hasAny(id, ['water', 'acqua', 'flow', 'pressure'])) return 'water'
   if (hasAny(`${dc} ${id}`, ['co2', 'pm25', 'pm2_5', 'voc', 'aqi', 'air_quality'])) return 'airQuality'
@@ -257,6 +280,50 @@ function relayFamily(type: EntityType | string, entity?: HassEntity | null): Wid
   if (type === 'fan') return 'fan'
   if (type === 'lock') return 'gate'
   return powerValue(entity) !== undefined ? 'smartPlug' : 'switch'
+}
+
+/** Luminanza relativa WCAG di un colore sRGB 0..255. */
+function luminance(r: number, g: number, b: number) {
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+/** Temperatura colore (K) → RGB approssimato (Tanner Helland). */
+function kelvinToRgb(kelvin: number): [number, number, number] {
+  const t = Math.min(Math.max(kelvin, 1000), 40000) / 100
+  const clamp = (n: number) => Math.min(255, Math.max(0, Math.round(n)))
+  const r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307
+  return [clamp(r), clamp(g), clamp(b)]
+}
+
+/**
+ * Colore dell'icona di una luce accesa: rgb_color o color_temp quando HA li
+ * espone, altrimenti `undefined` (= tono luce unico). Il colore è scurito
+ * quanto basta per restare ≥3:1 sulla superficie chiara della tessera accesa
+ * (#f2f2f7), anche in dark; i bianchi quasi neutri non tingono nulla.
+ */
+export function lightIconColor(attributes?: Record<string, unknown>): string | undefined {
+  if (!attributes) return undefined
+  let rgb: [number, number, number] | undefined
+  const raw = attributes.rgb_color
+  if (Array.isArray(raw) && raw.length >= 3 && raw.slice(0, 3).every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    rgb = [raw[0], raw[1], raw[2]].map((n) => Math.min(255, Math.max(0, Math.round(n as number)))) as [number, number, number]
+  } else {
+    const kelvin = numericState(attributes.color_temp_kelvin)
+    const mireds = numericState(attributes.color_temp)
+    const k = kelvin ?? (mireds && mireds > 0 ? 1_000_000 / mireds : undefined)
+    if (k !== undefined) rgb = kelvinToRgb(k)
+  }
+  if (!rgb) return undefined
+  const max = Math.max(...rgb)
+  const min = Math.min(...rgb)
+  if (max === 0 || (max - min) / max < 0.3) return undefined
+  let [r, g, b] = rgb
+  // 0.26 = luminanza massima per 3:1 su #f2f2f7
+  for (let i = 0; i < 24 && luminance(r, g, b) > 0.26; i++) { r *= 0.93; g *= 0.93; b *= 0.93 }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
 }
 
 /** Formatta un numero per la riga di stato/valore: i decimali di HA, mai arrotondati. */
@@ -334,7 +401,7 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
   // Azione momentanea con pressione prolungata, mai un toggle «Spento».
   if (family === 'gate' && ['switch', 'input_boolean', 'button', 'input_button'].includes(domain)) {
     return {
-      ...base, icon: 'Home',
+      ...base, icon: 'Fence',
       status: unavailable ? 'unavailable' : 'idle',
       accentColor: widgetTones.cool.color,
       isActive: false,
@@ -349,7 +416,7 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
       return {
         ...base, icon: 'AnimLightbulb',
         status: on ? 'on' : 'off',
-        accentColor: on ? widgetTones.light.color : widgetTones.neutral.color,
+        accentColor: on ? (lightIconColor(entity?.attributes) ?? widgetTones.light.color) : widgetTones.neutral.color,
         isActive: on,
         ...(domain === 'switch' || domain === 'input_boolean' ? { interaction: 'toggle' as const } : {}),
         state: on ? (brightness !== undefined ? `Accesa · ${brightnessPct}%` : 'Accesa') : 'Spenta',
@@ -403,7 +470,7 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
     case 'garage': {
       const moving = rawState === 'opening' || rawState === 'closing'
       const pos = position ?? (rawState === 'open' ? 100 : 0)
-      const icon = family === 'gate' || family === 'garage' ? 'Home' : moving ? 'AnimBlindsMoving' : 'AnimBlinds'
+      const icon = family === 'gate' ? 'Fence' : family === 'garage' ? 'Warehouse' : moving ? 'AnimBlindsMoving' : 'AnimBlinds'
       const open = pos > 0 && !moving
       return {
         ...base, icon,
@@ -418,13 +485,14 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
     case 'lock': {
       const unlocked = rawState === 'unlocked'
       const moving = rawState === 'locking' || rawState === 'unlocking'
-      const tone = rawState === 'jammed' ? widgetTones.critical : moving ? widgetTones.warning : securityTone(!unlocked && !unavailable, unlocked)
+      const tone = rawState === 'jammed' ? widgetTones.critical : moving ? widgetTones.warning : rawState === 'locked' ? widgetTones.neutral : securityTone(!unlocked && !unavailable, unlocked)
       return {
         ...base, icon: 'AnimLock',
         status: rawState === 'jammed' ? 'error' : unlocked ? 'unlocked' : rawState === 'locked' ? 'locked' : 'warning',
         accentColor: tone.color,
         isActive: unlocked,
-        state: stateLabel(rawState),
+        // Chiusa = stato sicuro leggibile ma NEUTRO: il verde non diventa la norma.
+        state: rawState === 'locked' ? 'Chiusa' : stateLabel(rawState),
         stateAccent: unlocked || moving || rawState === 'jammed',
       }
     }
@@ -434,12 +502,25 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
       const critical = ['triggered', 'on', 'problem'].includes(rawState)
       const tone = critical ? widgetTones.critical : widgetTones.ok
       const siren = domain === 'siren'
+      // Sotto-tipo del sensore di pericolo: il testo dice cosa succede (mai «Spento»).
+      const hazard = family === 'waterLeak' ? 'leak'
+        : family === 'smokeGasCo'
+          ? (deviceClass === 'carbon_monoxide' || /(^|[._])co([._]|$)/.test(entityId) ? 'co' : deviceClass === 'gas' || hasAny(entityId, ['gas']) ? 'gas' : 'smoke')
+          : 'alarm'
+      const hazardTexts = {
+        smoke: ['Fumo rilevato', 'Nessun fumo'],
+        gas: ['Gas rilevato', 'Nessun gas'],
+        co: ['CO rilevato', 'Nessun CO'],
+        leak: ["Perdita d'acqua", 'Nessuna perdita'],
+      } as const
+      const icon: CardIconKey = siren ? 'Siren' : hazard === 'leak' ? 'AnimDroplet' : hazard === 'smoke' ? 'AnimFlame' : hazard === 'gas' || hazard === 'co' ? 'AnimWind' : 'AnimShield'
       return {
-        ...base, icon: siren ? 'Siren' : 'AnimShield',
+        ...base, icon,
         status: critical ? 'triggered' : isArmed(rawState) ? 'armed' : rawState === 'disarmed' ? 'disarmed' : 'clear',
         accentColor: tone.color,
         isActive: critical,
-        state: critical ? (siren ? 'Sirena attiva' : 'Allarme!') : siren ? 'Sirena disattivata' : stateLabel(rawState),
+        state: hazard !== 'alarm' && !unavailable ? hazardTexts[hazard][critical ? 0 : 1]
+          : critical ? (siren ? 'Sirena attiva' : 'Allarme!') : siren ? 'Sirena disattivata' : stateLabel(rawState),
         stateAccent: critical,
       }
     }
@@ -461,7 +542,7 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
       const active = rawState === 'on' || rawState === 'home' || rawState === 'open'
       const tone = family === 'doorWindow' ? securityTone(!active, active) : active ? widgetTones.cool : widgetTones.ok
       return {
-        ...base, icon: family === 'presence' ? 'UserRound' : family === 'doorWindow' ? 'Home' : 'AnimRadar',
+        ...base, icon: family === 'presence' ? 'UserRound' : family === 'doorWindow' ? openingIcon(deviceClass, text, active) : 'Activity',
         status: active ? 'detected' : 'clear',
         accentColor: tone.color,
         isActive: active,
@@ -491,7 +572,7 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
       const unit = (entity?.attributes?.unit_of_measurement as string | undefined) ?? (family === 'humidity' ? '%' : undefined)
       return {
         ...base,
-        icon: family === 'battery' ? 'Battery' : family === 'humidity' || family === 'water' || family === 'pool' ? 'AnimDroplet' : family === 'energy' || family === 'solar' ? 'AnimZap' : family === 'airQuality' ? 'AnimWind' : family === 'network' ? 'Wifi' : 'AnimThermometer',
+        icon: family === 'battery' ? (number === undefined || number > 60 ? 'BatteryFull' : number > 20 ? 'BatteryMedium' : 'BatteryLow') : family === 'solar' ? 'Sun' : family === 'humidity' || family === 'water' || family === 'pool' ? 'AnimDroplet' : family === 'energy' ? 'AnimZap' : family === 'airQuality' ? 'AnimWind' : family === 'network' ? 'Wifi' : 'AnimThermometer',
         status: family === 'battery' && (number ?? 100) < 20 ? 'lowBattery' : 'active',
         accentColor: tone.color,
         // I sensori sono passivi: icona quieta, mai "accesa".
@@ -600,7 +681,7 @@ export function describeEntityCard(entity: HassEntity | null | undefined, roomEn
     case 'automation':
     case 'timer':
       return {
-        ...base, icon: family === 'timer' ? 'Timer' : family === 'automation' ? 'ListChecks' : 'AnimSparkles',
+        ...base, icon: family === 'timer' ? 'Timer' : family === 'automation' ? 'ListChecks' : family === 'script' ? 'ScrollText' : 'AnimSparkles',
         status: rawState === 'on' || rawState === 'active' ? 'active' : 'idle',
         accentColor: widgetTones.media.color,
         isActive: rawState === 'on' || rawState === 'active',

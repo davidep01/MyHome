@@ -2,7 +2,7 @@ import { DeviceCardExtras, type CardCommand } from './DeviceCardExtras'
 import { isCommandBusy, performEntityAction } from '../../lib/entityActions'
 import { commandPresentation, useCardCommand, type CommandPresentation } from './utils/commandStatus'
 import { supportsCardFeature } from '../../lib/cardCapabilities'
-import type { ReactNode, ElementType } from 'react'
+import type { CSSProperties, ReactNode, ElementType } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, Droplets, Fan, Flame, Minus, Plus, Power, Snowflake, Sparkles, Thermometer, Wind } from 'lucide-react'
 import { useHAEntity } from '../../hooks/useHAEntity'
@@ -12,6 +12,9 @@ import { useActionFeedback } from '../../hooks/useActionFeedback'
 import { useEntityStore } from '../../store/entities'
 import { useUIStore } from '../../store/ui'
 import {
+  climateSummary,
+  climateTemperatureTone,
+  formatClimateDegrees,
   formatClimateTemp,
   getClimateControls,
   snapClimateTemperature,
@@ -23,9 +26,12 @@ import {
 } from '../../lib/climate'
 import { numericState } from './utils/formatWidgetValue'
 import { useStaleLabel } from './utils/staleData'
+import { availabilityLabel } from '../../lib/cardAvailability'
+import { useSharedNow } from '../../hooks/useSharedNow'
 import { cn } from '../../lib/utils'
 import type { WidgetCardStatus, WidgetVisualSize } from './types'
-import { WidgetCardControlButton, WidgetCardIcon, WidgetCardIconButton, WidgetCardShell } from './WidgetCardBase'
+import { WidgetCardControlButton, WidgetCardIcon, WidgetCardShell } from './WidgetCardBase'
+import '../../styles/tile-climate.css'
 import { temperatureTone, widgetTones, type RingTone } from './utils/getRingColorScale'
 
 interface ClimateCardProps {
@@ -50,6 +56,10 @@ const MODE_ICONS: Record<string, ElementType> = {
 }
 
 const QUICK_MODE_ORDER = ['heat_cool', 'auto', 'cool', 'heat', 'dry', 'fan_only']
+/** Ordine del segmented della taglia L: solo modalità supportate da hvac_modes. */
+const SEGMENT_ORDER = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only']
+const SEGMENT_LABELS: Record<string, string> = { heat_cool: 'Caldo/freddo' }
+const MODE_TONE_VAR: Record<string, string> = { heat: 'var(--hot-red)', cool: 'var(--cold-blue)', dry: 'var(--state-water)' }
 
 function numberAttr(value: unknown): number | undefined {
   return numericState(value)
@@ -137,6 +147,8 @@ export function ClimateCard({
       .filter((mode): mode is string => typeof mode === 'string' && modes.includes(mode))
       .slice(0, 4)
   }, [modes, visual.mode])
+
+  const segmentModes = useMemo(() => SEGMENT_ORDER.filter((mode) => modes.includes(mode)), [modes])
 
   const perform = (
     key: string,
@@ -229,6 +241,7 @@ export function ClimateCard({
     command,
     sending: effectiveCmd.phase === 'sent',
     quickModes,
+    segmentModes,
     onDetails: () => setSelectedEntity(entityId),
     onAdjust: (delta: number) => target !== undefined && setTemperature(target + delta * step),
     onPower: togglePower,
@@ -237,6 +250,12 @@ export function ClimateCard({
     extras:entity && !isEditing?<DeviceCardExtras entity={entity} disabled={controlsDisabled} command={extraCommand}/>:null,
   }
 
+  const nowMs = useSharedNow()
+  // Stesso testo onesto delle altre tessere: «Non raggiungibile da 3 h» / «Stato sconosciuto».
+  const unavailableText = availabilityLabel({
+    availability: entity?.state === 'unavailable' ? 'unavailable' : entity?.state === 'unknown' ? 'unknown' : undefined,
+    unavailableSince: entity?.state === 'unavailable' ? entity.last_changed : undefined,
+  }, nowMs)
   return (
     <WidgetCardShell
       id={cardId}
@@ -249,6 +268,7 @@ export function ClimateCard({
       isActive={visual.isOn}
       isUnavailable={unavailable}
       isUnknown={entity?.state === 'unknown'}
+      unavailableLabel={unavailableText}
       isPending={effectiveCmd.phase === 'sent'}
       isEditing={isEditing}
       isDragging={isDragging}
@@ -257,10 +277,7 @@ export function ClimateCard({
     >
       <span role="status" className="sr-only">{command?.announce ?? ''}</span>
       {size === 'XS' ? <ClimateXS {...common} />
-        : size === 'S' ? <ClimateS {...common} />
-          : size === 'M' ? <ClimateM {...common} />
-            : size === 'L' ? <ClimateL {...common} />
-              : <ClimateXL {...common} />}
+        : <ClimateTile {...common} />}
     </WidgetCardShell>
   )
 }
@@ -294,6 +311,7 @@ interface ClimateLayoutProps {
   pendingAction: string | null
   error: string | null
   quickModes: string[]
+  segmentModes: string[]
   onAdjust: (delta: number) => void
   onPower: () => void
   onMode: (mode: string) => void
@@ -312,81 +330,99 @@ function ClimateXS(props: ClimateLayoutProps) {
   </div>
 }
 
-function ClimateS(props: ClimateLayoutProps) {
-  return <div className="flex h-full min-h-0 flex-col justify-between gap-2">
-    <ClimateHeader {...props} compact />
-    <div className="flex min-w-0 items-baseline justify-between gap-2">
-      <p className="card-value truncate font-semibold tabular-nums text-[var(--ink)]" aria-label={`Attuale ${formatClimateTemp(props.current, props.unit)}`}>{formatClimateTemp(props.current, props.unit)}</p>
-      <TargetInline {...props} always short />
-    </div>
-  </div>
-}
-
-function Setpoint(props: ClimateLayoutProps) {
-  return <div className="climate-setpoint flex shrink-0 items-center gap-2">
-    <TemperatureButton direction="down" {...props} />
-    <div className="min-w-[68px] text-center">
-      <p className="card-label text-[var(--ink-secondary)]">Impostata</p>
-      <p className="card-name font-semibold tabular-nums text-[var(--ink)]">{formatClimateTemp(props.target, props.unit)}</p>
-    </div>
-    <TemperatureButton direction="up" {...props} />
-  </div>
-}
-
-function ClimateM(props: ClimateLayoutProps) {
-  return <div className="climate-medium flex h-full min-h-0 flex-col justify-between gap-2">
-    <ClimateHeader {...props} />
-    <div className="climate-compact-values flex min-w-0 items-end justify-between gap-2">
-      <TemperatureMetric unit={props.unit} label="Attuale" value={props.current} staleLabel={props.staleLabel} />
-      <TargetInline {...props} />
-      <Setpoint {...props} />
-    </div>
-  </div>
-}
-
-function ClimateL(props: ClimateLayoutProps) {
-  return <div className="climate-large flex h-full min-h-0 flex-col gap-3">
-    <ClimateHeader {...props} />
-    <div className="climate-large-body grid min-h-0 flex-1 grid-cols-2 items-center gap-4">
-      <div className="flex min-w-0 flex-col gap-3">
-        <TemperatureMetric unit={props.unit} label="Attuale" value={props.current} staleLabel={props.staleLabel} />
-        <TargetInline {...props} />
-        <Setpoint {...props} />
-      </div>
-      <div className="climate-large-modes min-h-0 self-stretch overflow-y-auto space-y-2"><QuickModes {...props} />{props.extras}</div>
-    </div>
-    <div className="climate-large-footer"><ClimateFooter {...props} /></div>
-  </div>
-}
-
-function ClimateXL(props: ClimateLayoutProps) {
-  return <div className="climate-wide flex h-full min-w-0 items-center justify-between gap-4">
-    <div className="min-w-0 flex-1"><ClimateHeader {...props} compact /><p className="climate-current-line card-state mt-1 truncate text-[var(--ink-secondary)]">Attuale <span className="font-semibold tabular-nums text-[var(--ink)]">{formatClimateTemp(props.current, props.unit)}</span></p></div>
-    <Setpoint {...props} />
-    {!props.preview && <button type="button" className="widget-card-control pointer-events-auto min-h-11 rounded-[14px] px-3 text-[15px] text-[var(--ink)]" onClick={(event) => { event.stopPropagation(); props.onDetails() }}>Altre modalità</button>}
-  </div>
-}
-
 /**
- * Intestazione del clima: l'icona È il comando on/off (come tutte le tessere,
- * K11). Niente secondo bottone power a destra: due comandi uguali confondono.
+ * Tessera clima (S/M/L, stile Casa): la temperatura attuale prende il posto
+ * dell'icona e ne fa le veci — è il comando acceso/spento (zona icona).
+ * Nome e stato stanno accanto; −/+ solo da acceso; modalità solo in L.
  */
-function ClimateHeader(props: ClimateLayoutProps & { compact?: boolean }) {
-  const iconSize = props.compact ? 'S' : props.size
+function ClimateTile(props: ClimateLayoutProps) {
+  const layout = props.size === 'L' ? 'l' : props.size === 'S' ? 's' : 'm'
+  const on = props.visual.isOn
+  const tone = climateTemperatureTone(props.visual)
+  const canStep = on && props.adjustable && props.target !== undefined
+  const current = formatClimateDegrees(props.current, props.unit)
+  const humidity = props.humidity !== undefined ? `${Math.round(props.humidity)}%` : null
+  const temp = (
+    <>
+      <span className="tc-num">{current.number}</span>
+      <span className="tc-suffix" data-short={current.suffix === '°' || undefined}>{current.suffix}</span>
+      {props.staleLabel && <Clock3 size={14} className="tc-stale" aria-hidden="true" />}
+    </>
+  )
+  const tempLabel = `${props.visual.isOn ? 'Spegni' : 'Accendi'} ${props.label}. Attuale ${formatClimateTemp(props.current, props.unit)}${props.staleLabel ? `, ${props.staleLabel}` : ''}`
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      {props.preview
-        ? <WidgetCardIcon Icon={props.Icon} size={iconSize} active={props.visual.isOn} />
-        : <WidgetCardIconButton Icon={props.Icon} size={iconSize} active={props.visual.isOn} disabled={props.controlsDisabled}
-            sending={props.sending}
-            label={props.visual.isOn ? `Spegni ${props.label}` : `Accendi ${props.label}`} onPress={props.onPower} />}
-      <div className="min-w-0 flex-1">
-        <p className="card-name truncate font-semibold text-[var(--ink)]">{props.label}</p>
-        <p className={cn('card-state mt-0.5 truncate font-normal', props.command && 'widget-card-availability')} style={{ color: props.command?.color ?? (props.visual.isOn ? 'var(--tile-accent)' : 'var(--ink-secondary)') }}>
-          {props.command && <props.command.Icon size={14} aria-hidden="true" />}
-          {props.command?.text ?? climateHeadline(props.visual)}
-        </p>
+    <div className={`tc tc-${layout}`}>
+      <div className="tc-head">
+        {props.preview
+          ? <span className="tc-temp" data-tone={tone}>{temp}</span>
+          : <button type="button" className={cn('tc-temp pointer-events-auto', props.sending && 'is-sending')} data-tone={tone}
+              onClick={(event) => { event.stopPropagation(); props.onPower() }}
+              disabled={props.controlsDisabled} aria-pressed={on} aria-label={tempLabel} aria-busy={props.sending || undefined} title={props.staleLabel ?? undefined}>
+              {props.sending && <span className="widget-card-sending-ring" aria-hidden="true" />}
+              {temp}
+            </button>}
+        <div className="tc-text">
+          <p className="tc-name">{props.label}</p>
+          <p className={cn('tc-state', props.command && 'widget-card-availability')} style={props.command?.color ? { color: props.command.color } : undefined}>
+            {props.command && <props.command.Icon size={14} aria-hidden="true" />}
+            <span className="tc-state-text">{props.command?.text ?? climateSummary(props.visual, props.target, props.unit)}</span>
+          </p>
+        </div>
+        {canStep && layout === 'm' && <Stepper {...props} />}
+        {layout === 'l' && humidity && (
+          <p className="tc-humidity" aria-label={`Umidità ${humidity}`}><Droplets size={14} aria-hidden="true" /><span>{humidity}</span></p>
+        )}
       </div>
+      {layout === 'l' && (
+        <>
+          {(canStep || props.fanMode || props.swingMode || props.presetMode) && (
+            <div className="tc-row">
+              {canStep && <Stepper {...props} />}
+              {on && <ClimateFooter {...props} compact />}
+            </div>
+          )}
+          <Segmented {...props} />
+          {props.extras && <div className="tc-extras">{props.extras}</div>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Stepper(props: ClimateLayoutProps) {
+  const target = formatClimateDegrees(props.target, props.unit)
+  return (
+    <div className="tc-stepper" role="group" aria-label="Temperatura impostata">
+      <TemperatureButton direction="down" {...props} />
+      <p className="tc-setpoint" aria-label={`Impostata ${formatClimateTemp(props.target, props.unit)}`}>
+        <span className="tc-setpoint-label">Impostata</span>
+        <span className="tc-setpoint-value">{target.number}{target.suffix}</span>
+      </p>
+      <TemperatureButton direction="up" {...props} />
+    </div>
+  )
+}
+
+/** Modalità come segmented compatto; la selezionata prende il tono funzionale della modalità. */
+function Segmented(props: ClimateLayoutProps) {
+  if (props.segmentModes.length < 2) return null
+  return (
+    <div className="tc-seg" role="group" aria-label="Modalità">
+      {props.segmentModes.map((mode) => {
+        const active = props.visual.mode === mode
+        const Icon = MODE_ICONS[mode] ?? Thermometer
+        const label = SEGMENT_LABELS[mode] ?? getHvacModeLabel(mode)
+        const style = { '--seg-tone': MODE_TONE_VAR[mode] ?? 'var(--ink)' } as CSSProperties
+        const content = <><Icon size={16} className="tc-seg-icon" aria-hidden="true" /><span className="tc-seg-label">{label}</span></>
+        if (props.preview) return <span key={mode} className="tc-seg-btn" data-active={active || undefined} style={style}>{content}</span>
+        return (
+          <button key={mode} type="button" className="tc-seg-btn pointer-events-auto" style={style} data-active={active || undefined}
+            aria-pressed={active} aria-label={`Modalità ${label}`} disabled={props.controlsDisabled}
+            onClick={(event) => { event.stopPropagation(); if (!active) props.onMode(mode) }}>
+            {content}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -402,73 +438,6 @@ function TemperatureButton(props: ClimateLayoutProps & { direction: 'up' | 'down
     >
       {icon}
     </WidgetCardControlButton>
-  )
-}
-
-/** Temperatura attuale: è il valore principale, quindi segue la scala della taglia (K05). */
-function TemperatureMetric({ label, value, unit, staleLabel }: { unit: string; label: string; value?: number; staleLabel?: string | null }) {
-  return (
-    <div className="min-w-0">
-      <p className="climate-metric-label card-label truncate font-semibold text-[var(--ink-secondary)]">{label}</p>
-      <p className={cn('card-value truncate font-semibold tracking-tight tabular-nums', staleLabel ? 'text-[var(--ink-secondary)]' : 'text-[var(--ink)]')}
-        aria-label={`${label} ${formatClimateTemp(value, unit)}${staleLabel ? `, ${staleLabel}` : ''}`} title={staleLabel ?? undefined}>
-        {formatClimateTemp(value, unit)}
-        {staleLabel && <Clock3 size={14} className="ml-1 inline-block align-baseline" aria-hidden="true" />}
-      </p>
-    </div>
-  )
-}
-
-/**
- * Obiettivo in piccolo, accanto alla temperatura attuale: è ciò che resta
- * quando la tessera è troppo bassa per i bottoni −/+ da 44px (le container
- * query in index.css nascondono `.climate-setpoint` e mostrano questo).
- */
-function TargetInline(props: ClimateLayoutProps & { always?: boolean; short?: boolean }) {
-  const value = formatClimateTemp(props.target, props.unit)
-  return (
-    <p className={cn('card-state min-w-0 shrink-0 truncate text-right text-[var(--ink-secondary)]', !props.always && 'climate-target-inline')} aria-label={`Impostata ${value}`}>
-      {props.short ? 'Imp.' : 'Impostata'} <span className="font-semibold tabular-nums text-[var(--ink)]">{formatClimateTemp(props.target, props.unit)}</span>
-    </p>
-  )
-}
-
-function QuickModes(props: ClimateLayoutProps & { compact?: boolean; wide?: boolean }) {
-  if (props.quickModes.length === 0) return null
-  return (
-    <div className="min-w-0">
-      {!props.compact && !props.wide && <p className="mb-1.5 text-[13px] font-semibold text-[var(--ink-secondary)]">Modalità</p>}
-      <div className={cn('grid gap-2', props.compact ? 'grid-cols-4' : props.wide || props.quickModes.length >= 4 ? 'grid-cols-2' : 'grid-cols-1')}>
-        {props.quickModes.map((mode) => {
-          const active = props.visual.mode === mode
-          const Icon = MODE_ICONS[mode] ?? Thermometer
-          const className = cn(
-            'flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-[11px] px-2 text-[13px] font-semibold transition',
-            !props.preview && 'pointer-events-auto active:scale-95 disabled:opacity-35',
-            active ? 'bg-[var(--action-fill)] text-[var(--on-accent)] shadow-sm' : 'bg-[var(--fill-subtle)] text-[var(--ink-secondary)]',
-          )
-          const content = <>
-              <Icon size={13} className="shrink-0" aria-hidden="true" />
-              {!props.compact && <span className="truncate">{getHvacModeLabel(mode)}</span>}
-            </>
-          if (props.preview) return <span key={mode} className={className} >{content}</span>
-          return (
-            <button
-              key={mode}
-              type="button"
-              onClick={(event) => { event.stopPropagation(); props.onMode(mode) }}
-              disabled={props.controlsDisabled}
-              aria-pressed={active}
-              aria-label={`Modalità ${getHvacModeLabel(mode)}`}
-              className={className}
-
-            >
-              {content}
-            </button>
-          )
-        })}
-      </div>
-    </div>
   )
 }
 
