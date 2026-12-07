@@ -162,6 +162,7 @@ src/
     contextual/ glass/ system/ icons/ layout/ …   # pannelli, primitive vetro, overlay, icone animate, chrome
   design/       # tokens.ts, typography.ts
   lib/          # utils puri (kernel condiviso con tvOS): homeView/*, composer, kioskPresence, cardAvailability, commandState, cameraFeed, nowPlaying
+  lab/          # Laboratorio widget `/lab`: tessere reali su entità simulate `*.simi_lab_*`, comandi nel sandbox di callService (mai verso HA)
   index.css     # token CSS + glass + animazioni + dark/kiosk
 backend/src/    # app.ts, index.ts, routes/, lib/ (home-view.ts, home-layout.ts compatibilità backup, ha-config.ts, security.ts), db/ (types.ts = TIPI CONDIVISI), home-ai/ (§4.5)
 docs/ · schemas/home-ai/ · ha-addon/ · ha-addon-tvsign/ · apps/tvos/ · src/platform/tvos/ (kernel JSC)

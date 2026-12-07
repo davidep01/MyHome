@@ -1,0 +1,153 @@
+/* ---------------------------------------------------------------------------
+   Tessera «In riproduzione» (NowPlayingCard). L'artwork è il protagonista e
+   non viene mai deformato né ritagliato: il riquadro prende la proporzione
+   reale (quadrata, locandina 2:3, fotogramma 16:9) e si dimensiona sull'altezza
+   disponibile (unità cq della tessera, che nella bento è un size-container).
+   Con la cover, il suo colore (scurito a contrasto ≥ 4.5:1 col bianco) diventa
+   il fondo: come le foto, non cambia fra Light e Dark. Senza cover: superficie
+   e inchiostri standard della tessera, ripiego con glifo del formato.
+   --------------------------------------------------------------------------- */
+
+.widget-card-shell.np-shell { padding: 12px; }
+.widget-card-shell.np-shell[data-widget-size="L"],
+.widget-card-shell.np-shell[data-widget-size="XL"] { padding: 16px; }
+
+.np {
+  --np-ink: var(--ink);
+  --np-ink-2: var(--ink-secondary);
+  --np-ink-3: var(--ink-tertiary);
+  --np-fill: var(--fill-subtle);
+  --np-track: var(--fill-subtle);
+  --np-bar: var(--ink);
+  /* Altezza utile: nella bento la vera altezza della tessera, altrove un valore sicuro. */
+  --np-h: 96px;
+  position: relative;
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  color: var(--np-ink);
+}
+:where(.kiosk-bento, .camera-monitoring-row) .np { --np-h: 100cqh; }
+
+.np-ambient {
+  --np-ink: #fff;
+  --np-ink-2: rgb(255 255 255 / .78);
+  --np-ink-3: rgb(255 255 255 / .62);
+  --np-fill: rgb(255 255 255 / .16);
+  --np-track: rgb(255 255 255 / .22);
+  --np-bar: #fff;
+}
+/* Fondo ambientale: copre la superficie della tessera (padding compreso), sotto i contenuti. */
+.np-surface {
+  position: absolute; z-index: -1; inset: -13px; border-radius: var(--radius-card);
+  background: var(--np-surface); pointer-events: none;
+  transition: opacity var(--dur-slow, 380ms) var(--spring, ease);
+}
+.np-l .np-surface { inset: -17px; }
+/* Con il fondo ambientale il filo e il riflesso del vetro non servono: la tessera è un oggetto unico. */
+.widget-card-shell.np-shell:has(.np-ambient) { border-color: transparent; box-shadow: none; }
+/* Notte (quadranti far/dim): niente fondo ambientale né cover (le immagini sono già sospese
+   in hv-tile-modes.css); gli inchiostri tornano ai token notturni rossi monocromatici. */
+[data-render-mode='night'] .np-surface { display: none; }
+[data-render-mode='night'] .np-ambient {
+  --np-ink: var(--ink); --np-ink-2: var(--ink-secondary); --np-ink-3: var(--ink-tertiary);
+  --np-fill: var(--fill-subtle); --np-track: var(--fill-subtle); --np-bar: var(--ink);
+}
+
+/* ── Artwork ─────────────────────────────────────────────────────────────── */
+.np-art { --np-ratio: 1; position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+.np-shape-portrait .np-art { --np-ratio: 0.6667; }
+.np-shape-landscape .np-art { --np-ratio: 1.7778; }
+.np-art-img, .np-art-fallback {
+  display: block; width: 100%; height: auto; max-height: 100%;
+  aspect-ratio: var(--np-ratio); border-radius: 10px; object-fit: cover;
+  /* Un filo di contorno separa la cover dal fondo dello stesso colore. */
+  outline: 0.5px solid rgb(255 255 255 / .14); outline-offset: -0.5px;
+  animation: np-art-in var(--dur, 240ms) var(--spring, ease) both;
+}
+.np-art-fallback { display: grid; place-items: center; background: var(--np-fill); color: var(--np-ink-3); outline: none; }
+.np-art-fallback > svg { width: 42%; height: auto; max-width: 64px; stroke-width: 1.6; }
+.np-art-probe { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.np-art-slow { position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--np-ink-3); animation: media-live-pulse 1.5s ease-in-out infinite; }
+@keyframes np-art-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ── Testo ───────────────────────────────────────────────────────────────── */
+.np-text { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; min-height: 0; overflow: hidden; }
+.np-text > p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-status { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .01em; color: var(--np-ink-3); }
+.np-app { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.np-live { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--np-bar); animation: media-live-pulse 2.4s ease-in-out infinite; }
+.np-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--np-ink); }
+.np-subtitle { font-size: 13px; line-height: 18px; color: var(--np-ink-2); }
+.np-error { color: var(--np-ink); font-weight: 600; }
+.np-where { font-size: 13px; line-height: 18px; color: var(--np-ink-3); }
+.np-paused .np-art-img { opacity: .82; }
+
+/* ── Avanzamento ─────────────────────────────────────────────────────────── */
+.np-progress { margin-top: 6px; }
+.np-progress-track { height: 4px; overflow: hidden; border-radius: 999px; background: var(--np-track); }
+.np-progress-fill { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--np-bar); transform-origin: left; transition: transform 1s linear; }
+.np-times { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--np-ink-3); }
+
+/* ── Trasporto ───────────────────────────────────────────────────────────── */
+.np-transport { display: flex; align-items: center; gap: 2px; pointer-events: auto; }
+.np-btn {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none;
+  border-radius: 999px; color: var(--np-ink); background: transparent;
+  transition: transform var(--dur-fast, 140ms) var(--spring, ease), opacity var(--dur-fast, 140ms);
+}
+.np-btn > svg { width: 22px; height: 22px; fill: currentColor; stroke-width: 0; }
+.np-btn-primary { background: var(--np-fill); }
+.np-btn:active { transform: scale(.92); }
+.np-btn:disabled { opacity: .45; }
+.np-btn:focus-visible, .np-other:focus-visible { outline: 2px solid var(--action-blue); outline-offset: 2px; }
+.np-ambient .np-btn:focus-visible, .np-ambient .np-other:focus-visible { outline-color: #fff; }
+
+/* ── S: widget piccolo — cover in alto a sinistra, play a destra, testo in basso ─ */
+.np-s { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "art transport" "text text"; row-gap: 6px; }
+.np-s .np-art { grid-area: art; justify-content: flex-start; align-items: flex-start; height: min(60px, calc(var(--np-h) - 44px)); }
+.np-s .np-art-img, .np-s .np-art-fallback { width: auto; height: 100%; border-radius: 8px; }
+.np-s .np-transport { grid-area: transport; align-self: start; margin: -2px -2px 0 0; }
+.np-s .np-text { grid-area: text; justify-content: flex-end; }
+
+/* ── M: riga — cover all'altezza della tessera, testo, trasporto ─────────── */
+.np-m { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "art text transport"; align-items: center; column-gap: 14px; }
+.np-m .np-art { grid-area: art; height: 100%; width: min(40cqw, calc(var(--np-h) * var(--np-ratio))); }
+.np-m .np-text { grid-area: text; }
+.np-m .np-title { font-size: 17px; line-height: 22px; }
+.np-m .np-transport { grid-area: transport; }
+
+/* ── L: Now Playing — cover grande, testo, avanzamento, trasporto, altre sessioni ─ */
+.np-l { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "art text" "art controls"; column-gap: 18px; row-gap: 6px; }
+.np-controls { grid-area: controls; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.np-l .np-art { grid-area: art; height: 100%; width: min(52cqw, calc(var(--np-h) * var(--np-ratio))); }
+.np-l .np-art-img, .np-l .np-art-fallback { border-radius: 12px; }
+.np-l .np-text { grid-area: text; justify-content: flex-start; padding-top: 2px; }
+.np-l .np-title { font-size: 20px; line-height: 25px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.np-l .np-subtitle { font-size: 15px; line-height: 20px; margin-top: 2px; }
+.np-l .np-where { margin-top: 2px; }
+.np-l .np-progress { margin-top: auto; padding-top: 10px; }
+.np-l .np-transport { justify-content: flex-start; gap: 6px; margin-left: -10px; }
+.np-l .np-btn-primary { width: 52px; height: 52px; }
+.np-l .np-btn-primary > svg { width: 26px; height: 26px; }
+
+/* Altre sessioni: miniature della cover, mai una fila che trabocca. */
+.np-others { display: flex; align-items: center; gap: 6px; min-width: 0; pointer-events: auto; }
+.np-others-label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--np-ink-3); margin-right: 2px; }
+.np-other { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 6px; border-radius: 10px; color: var(--np-ink-2); }
+.np-other > img, .np-other > svg { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; background: var(--np-fill); }
+.np-other > svg { padding: 7px; stroke-width: 1.8; }
+.np-others-more { font-size: 13px; font-weight: 600; color: var(--np-ink-3); }
+
+/* Tessere basse (< 104px utili): in M via il «dove», in L via le altre sessioni. */
+@container (max-height: 104px) { .np-m .np-where { display: none; } }
+/* Colonna di destra stretta: le altre sessioni lasciano spazio al trasporto (restano nel pannello). */
+@container (max-width: 520px) { .np-l .np-others { display: none; } }
+@container (max-width: 470px) { .np-m .np-transport .np-btn:not(.np-btn-primary) { display: none; } }
+
+.perf-lite .np-art-img, .perf-lite .np-art-fallback, .perf-lite .np-live, .perf-lite .np-art-slow { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .np-art-img, .np-art-fallback, .np-live, .np-art-slow { animation: none; }
+  .np-progress-fill, .np-surface { transition: none; }
+}

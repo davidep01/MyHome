@@ -81,7 +81,7 @@ const STATE_LABELS: Record<string, string> = {
   sunny: 'Soleggiato',
   'clear-night': 'Sereno',
   cloudy: 'Nuvoloso',
-  partlycloudy: 'Parz. nuvoloso',
+  partlycloudy: 'Poco nuvoloso',
   rainy: 'Pioggia',
   pouring: 'Pioggia forte',
   snowy: 'Neve',

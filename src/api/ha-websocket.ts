@@ -413,6 +413,22 @@ export function callService(
   return task
 }
 
+/**
+ * Laboratorio widget (`/lab`): i comandi verso entità simulate (`*.simi_lab_*`)
+ * sono risolti in locale dal gestore registrato e non raggiungono MAI il
+ * backend né Home Assistant. Un comando che mescola entità reali e simulate
+ * viene rifiutato: il laboratorio non può comandare la casa.
+ */
+export const LAB_ENTITY_MARKER = '.simi_lab_'
+export type ServiceSandbox = (domain: string, service: string, serviceData?: Record<string, unknown>) => Promise<void>
+let serviceSandbox: ServiceSandbox | null = null
+export function setServiceSandbox(handler: ServiceSandbox | null): void {
+  serviceSandbox = handler
+}
+export function isLabEntityId(entityId: string): boolean {
+  return entityId.includes(LAB_ENTITY_MARKER)
+}
+
 async function sendService(
   domain: string,
   service: string,
@@ -420,7 +436,23 @@ async function sendService(
   key: string,
 ): Promise<void> {
   const commands = useCommandStore.getState()
-  const targets = targetEntityIds(serviceData).filter(id => useEntityStore.getState().entities[id])
+  const requested = targetEntityIds(serviceData)
+  if (requested.some(isLabEntityId)) {
+    // Solo le tessere simulate vedono lo stato del comando: un comando misto non sporca quelle reali.
+    const targets = requested.filter(id => isLabEntityId(id) && useEntityStore.getState().entities[id])
+    for (const id of targets) commands.begin(id, key, service)
+    try {
+      if (!serviceSandbox || !requested.every(isLabEntityId)) throw new Error('Comando simulato non consentito')
+      const sandbox = serviceSandbox
+      await sandbox(domain, service, serviceData)
+      for (const id of targets) useCommandStore.getState().ack(id, key)
+    } catch (error) {
+      for (const id of targets) useCommandStore.getState().fail(id, key, error instanceof Error ? error.message : 'Comando non eseguito')
+      throw error
+    }
+    return
+  }
+  const targets = requested.filter(id => useEntityStore.getState().entities[id])
   for (const id of targets) commands.begin(id, key, service)
   // HOME AI CORE osserva il gesto su un canale separato: il comando parte
   // comunque, identico, anche se la telemetria non è disponibile.

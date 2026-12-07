@@ -38,6 +38,8 @@ export const tokens = {
     green: 'var(--ok-green)',
     greenGlow: 'rgba(21, 128, 61, 0.16)',
     red: 'var(--danger-red)',
+    redSolid: 'var(--danger-solid)',
+    onRed: 'var(--on-danger)',
     purple: '#7c3aed',
     yellow: 'var(--offline-amber)',
   },

@@ -229,15 +229,11 @@ grid-auto-flow: row dense;
 - **Slider brightness inline** visibile solo quando la luce è accesa.
 - Chevron `›` → apre pannello contestuale dx con DragSlider + preset 25/50/75/100%.
 
-### 🌡️ Clima
-- **Tint rosso** quando riscalda (`#dc2626` al 12%), **tint blu** quando raffredda (`#0066cc` al 10%).
-- Mostra temperatura target (colorata) + corrente.
-- Bottoni `−` / `+` (step 0.5°) **non** aprono il pannello.
-- **Click sulla card** → pannello dx:
-  - Radial dial grande (target vs current)
-  - Bottoni `−` · `Allinea` · `+`
-  - MODE: OFF / CALDO / AUTO (pill selezionabile)
-  - FAN MODE: 1 2 3 4 5
+### 🌡️ Clima (2026-12-07, `ClimateCard.tsx` + `src/styles/tile-climate.css`)
+- **La temperatura attuale è la zona icona** (come l'app Casa): «19,5°» 28px peso 600, cifre tabulari; toccarla accende/spegne (≥44px, `aria-pressed`). Tono: `--hot-red` solo se riscalda, `--cold-blue` solo se raffresca, neutro altrimenti.
+- Stato in una riga: «Riscalda a 21°», «Raffresca a 24° · In pausa», «Spento» (`climateSummary` in `src/lib/climate.ts`).
+- M/L: stepper `−`/`+` e setpoint **solo da acceso**; L aggiunge il segmented delle sole modalità in `hvac_modes` (selezione nel tono della modalità) e l'umidità.
+- **Click sulla card** → pannello con dial, modalità, ventola (invariato).
 
 ### 📊 Sensore temperatura
 - Valore grande: **rosso ≥ 24 °C, blu ≤ 18 °C**, neutro tra 18–24 °C.
@@ -263,13 +259,17 @@ grid-auto-flow: row dense;
   - MJPEG altrimenti → fallback immediato.
   - Pulsante 🎤 **push-to-talk** (WebRTC con back-channel).
 - Upgrade automatico: MJPEG visibile subito, sostituito da WebRTC appena la traccia arriva.
+- **Tessera (2026-12-07, `src/styles/tile-camera.css`)**: immagine a tutta superficie, nessuna intestazione; in basso a sinistra nome (15/600) ed età del fotogramma (13, «In diretta» con pallino solo se il flusso avanza, altrimenti «Istantanea hh:mm») su scrim funzionale; filo di contorno interno anche in Dark.
 
-### 🎵 Media
-- Art work + titolo + artista.
-- Controlli: Previous / Play-Pause / Next.
-- Barra volume.
+### 🎵 Media — «In riproduzione» (2026-12-07, `nowplaying/NowPlayingCard.tsx` + `src/styles/tile-media.css`)
+- Compare **solo con una sessione viva** (playing/paused/buffering); da fermo la tessera è discreta come le altre.
+- **Artwork protagonista, mai deformato né ritagliato**: il riquadro prende la forma reale misurata sull'immagine caricata (`artworkShape`: quadrata, locandina, fotogramma) e si dimensiona sull'altezza della tessera.
+- **Fondo ambientale**: il colore dominante della cover (`dominantFromPixels`, media pesata per saturazione) scurito finché il testo bianco ha contrasto ≥ 7:1 (`artworkAmbient`, `src/lib/artworkPalette.ts`, test). Come le foto, identico in Light e Dark. Senza cover: superficie standard e ripiego con il glifo del **formato** (`nowPlayingFormat`: brano, podcast, audiolibro, radio, film, episodio, video, canale), mai spacciato per copertina.
+- Taglie autonome: **S** cover 60px + play, titolo e artista in basso · **M** cover all'altezza della tessera, stato, titolo, artista, avanzamento, ◀◀ ▶︎ ▶▶ (solo se dichiarati da `supported_features`) · **L** cover grande, titolo su due righe, avanzamento con tempo trascorso/residuo, trasporto, «Anche» con le miniature delle altre sessioni (max 3 + «+N»; un tocco apre quel player).
+- Copertina: macchina a stati `artworkLoader` (niente cover del contenuto precedente, risposte tardive scartate); campionamento dall'immagine già caricata, cache limitata a 48 voci.
 
 ### 🛡️ Allarme
+- **Pattern d'emergenza unico (2026-12-07)**: allarme scattato, perdita d'acqua, fumo/gas/CO rilevati → superficie piena `--danger-solid`, testo e icona `--on-danger`, stato 17px/600. In condizioni normali la tessera resta discreta («Nessun fumo», «Nessuna perdita»).
 - Stato corrente (Disinserito / Inserito / Allarme!).
 - Due bottoni: **Disins.** / **Inser.** con colori dinamici stato.
 
@@ -414,6 +414,9 @@ Tutte le azioni verso HA usano **stato ottimistico**: UI aggiornata istantaneame
 | `docs/SMART_FUNCTIONS_ROADMAP.md` | Feature da deployare (Frigate, WebRTC audio, ecc.) |
 
 ---
+
+## Laboratorio widget (`/lab`, 2026-12-07)
+Tessere reali (`EntityCard` → `WidgetCardFactory`) nella bento dei preferiti, alimentate da entità **simulate** `*.simi_lab_*` (`src/lab/labFixtures.ts`). I comandi passano dal sandbox di `callService` (`setServiceSandbox`) e non raggiungono mai backend né Home Assistant; un comando che mescola entità reali e simulate è rifiutato. Parametri per screenshot ripetibili: `appearance=dark`, `sector=<settore>`, `only=<chiavi>`, `context=regia`. «Simula un errore» fa fallire il comando successivo per verificare il rollback.
 
 ## Matrice famiglie widget (canone implementativo — 2026-06-10)
 

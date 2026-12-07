@@ -27,6 +27,7 @@ import {
   WidgetCardShell, WidgetCardSlider, WidgetCardIconButton, WidgetCardHoldIconButton,
 } from './WidgetCardBase'
 import { CameraStream } from './CameraStream'
+import { cameraFeedLabel, type CameraFeedState } from '../../lib/cameraFeed'
 import { mapEntityToWidgetCard } from './utils/mapEntityToWidgetCard'
 import { useStaleLabel } from './utils/staleData'
 import { numericState } from './utils/formatWidgetValue'
@@ -34,9 +35,9 @@ import type { WidgetVisualSize } from './types'
 import { HoldDangerAction } from '../controls/HoldDangerAction'
 import { isWasteCollectionSensor } from '../../lib/wasteCollection'
 import { WasteCollectionCard } from './WasteCollectionCard'
-import { MediaArtwork } from './MediaArtwork'
 import { shouldRenderCameraStream } from './utils/cameraCardStream'
-import { MediaCardContent } from './MediaCardContent'
+import { NowPlayingCard } from './nowplaying/NowPlayingCard'
+import '../../styles/tile-camera.css'
 import { ClimateCard } from './ClimateCard'
 import { noteCardUsage } from '../../lib/cardUsage'
 
@@ -128,11 +129,14 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
 
   // ── Card dinamiche: copertina per i media, live feed per le camere ─────────
   const isMediaCard = MEDIA_FAMILIES.has(mapped.family)
-  const mediaAccent = mapped.accentColor
   // Il live riempie qualsiasi footprint XS/S/M/L/XL; CameraStream sospende da sé
   // le tile fuori viewport o coperte dal full screen.
   const liveCamera = !isEditing && shouldRenderCameraStream(mapped.family, size, unavailable)
-  const mediaCoverStyle = isMediaCard && !liveCamera
+  // Stato del fotogramma («In diretta» / «Istantanea hh:mm») letto dal flusso, mostrato sotto il nome.
+  const [cameraFeed, setCameraFeed] = useState<CameraFeedState | null>(null)
+  // «In riproduzione» solo con una sessione viva; da fermo la tessera è discreta come le altre.
+  const mediaSession = entity?.state === 'playing' || entity?.state === 'paused' || entity?.state === 'buffering'
+  const mediaCoverStyle = isMediaCard && !liveCamera && mediaSession && !unavailable
 
   /** One in-flight command per card: optimistic start, visible rollback, no double submit. */
   const perform = (
@@ -398,20 +402,20 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
     // Famiglie on/off e cancello a impulso: l'azione sta nell'icona-pulsante (K11), non in un trailing.
     if (TOGGLE_FAMILIES.has(mapped.family) || momentary) return null
     if (mapped.family === 'scene' || mapped.family === 'script') {
-      return <WidgetCardControlButton disabled={busy} onClick={activate} label={`Attiva ${mapped.title}`}><Play size={15} aria-hidden="true" /></WidgetCardControlButton>
+      return <WidgetCardControlButton disabled={busy} onClick={activate} label={`Attiva ${mapped.title}`}><Play size={15} aria-hidden="true" fill="currentColor" strokeWidth={0} className="translate-x-px" /></WidgetCardControlButton>
     }
     if (MEDIA_FAMILIES.has(mapped.family)) {
       if (!supportsCardFeature(entity?.attributes ?? {}, entity?.state === 'playing' ? 1 : 16384, true)) return null
       return (
         <WidgetCardControlButton disabled={busy} onClick={mediaAction} label={entity?.state === 'playing' ? 'Pausa' : 'Riproduci'}>
-          {entity?.state === 'playing' ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" className="translate-x-px" />}
+          {entity?.state === 'playing' ? <Pause size={15} aria-hidden="true" fill="currentColor" strokeWidth={0} /> : <Play size={15} aria-hidden="true" fill="currentColor" strokeWidth={0} className="translate-x-px" />}
         </WidgetCardControlButton>
       )
     }
     if (domain === 'timer') {
       const running = entity?.state === 'active'
       const remaining = timerValue && timerValue.split(':').length === 2 ? `00:${timerValue}` : timerValue
-      return <WidgetCardControlButton disabled={busy} label={running ? 'Pausa timer' : 'Avvia timer'} onClick={() => extraCommand(running ? 'pause' : 'start',undefined,running && remaining ? {remaining} : {finishes_at:undefined},running ? 'paused' : 'active')}>{running ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}</WidgetCardControlButton>
+      return <WidgetCardControlButton disabled={busy} label={running ? 'Pausa timer' : 'Avvia timer'} onClick={() => extraCommand(running ? 'pause' : 'start',undefined,running && remaining ? {remaining} : {finishes_at:undefined},running ? 'paused' : 'active')}>{running ? <Pause size={16} aria-hidden="true" fill="currentColor" strokeWidth={0} /> : <Play size={16} aria-hidden="true" fill="currentColor" strokeWidth={0} className="translate-x-px" />}</WidgetCardControlButton>
     }
     if (size === 'XS' || size === 'S') return null
     if (mapped.family === 'climate' || mapped.family === 'thermostat') {
@@ -459,7 +463,7 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
       if (mapped.family === 'vacuum' && !supportsCardFeature(entity?.attributes ?? {}, working ? 16 : 8192, true)) return null
       return (
         <WidgetCardControlButton disabled={busy} onClick={action} label={working ? 'Rientra alla base' : 'Avvia'}>
-          {working ? <Home size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" className="translate-x-px" />}
+          {working ? <Home size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" fill="currentColor" strokeWidth={0} className="translate-x-px" />}
         </WidgetCardControlButton>
       )
     }
@@ -518,41 +522,42 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
       isPending={sending}
       isEditing={isEditing}
       isDragging={isDragging}
-      className={cn(className, feedbackClass, mediaCoverStyle && 'widget-card-media')}
+      className={cn(className, feedbackClass, mediaCoverStyle && 'widget-card-media np-shell')}
       onClick={openDetail}
       media={liveCamera ? (
           <>
-            <CameraStream entityId={entityId} fit="cover" badge className="h-full w-full" />
+            <CameraStream entityId={entityId} fit="cover" className="h-full w-full" onFeedChange={setCameraFeed} />
             {/* Scrim funzionale: il nome resta leggibile su qualunque frame. */}
-            <span className="camera-card-scrim absolute inset-x-0 bottom-0 h-16" />
+            <span className="camera-card-scrim absolute inset-x-0 bottom-0 h-[45%]" />
+            {/* Filo di contorno sopra l'immagine: la tessera resta un oggetto anche su fondo nero. */}
+            <span className="camera-card-edge absolute inset-0 rounded-[var(--radius-card)]" />
           </>
-        ) : mediaCoverStyle ? (
-          <MediaArtwork key={entityId} entityId={entityId} attributes={entity?.attributes} playing={entity?.state === 'playing'} title={(entity?.attributes?.media_title as string | undefined) ?? mapped.title} Icon={mapped.Icon} />
         ) : undefined}
     >
       <span role="status" className="sr-only">{command?.announce ?? ''}</span>
       {hint && <span role="status" className="sr-only">{hint}</span>}
       {liveCamera ? (
-        <div className="mt-auto min-w-0 pt-2">
-          <p className={cn('line-clamp-1 font-semibold leading-snug text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]', 'text-[15px]')}>
-            {mapped.title}
+        <div className="camera-card-caption mt-auto min-w-0">
+          <p className="camera-card-name">{mapped.title}</p>
+          <p className="camera-card-feed">
+            {cameraFeed?.kind === 'live' && <span className="camera-live-dot camera-card-live" aria-hidden="true" />}
+            {command?.text ?? (cameraFeed ? cameraFeedLabel(cameraFeed) : 'Connessione…')}
           </p>
-          {command?.text && <p className="card-state mt-0.5 truncate text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]">{command.text}</p>}
         </div>
       ) : (
-        mediaCoverStyle ? (
-          <>
-            {trailing && <div className={cn("flex shrink-0 items-center justify-end gap-1.5", "media-card-compact-control absolute right-0 top-0")}>{trailing}</div>}
-            <MediaCardContent
-              entity={entity}
-              deviceTitle={mapped.title}
-              size={size}
-              progress={mapped.mediaProgress}
-              accentColor={mediaAccent}
-              error={command?.color ? command.text ?? null : null}
-              controls={size === 'L' && entity && !isEditing ? <DeviceCardExtras entity={entity} disabled={busy} command={extraCommand} /> : undefined}
-            />
-          </>
+        mediaCoverStyle && entity ? (
+          <NowPlayingCard
+            entity={entity}
+            deviceTitle={mapped.title}
+            size={size}
+            busy={busy || Boolean(isEditing)}
+            error={command?.color ? command.text ?? null : null}
+            commands={isEditing ? {} : {
+              togglePlay: mediaAction,
+              previous: () => extraCommand('media_previous_track'),
+              next: () => extraCommand('media_next_track'),
+            }}
+          />
         ) : size === 'XS' ? (
           <div className="flex h-full min-w-0 items-center gap-2">
             {iconZone(size, mapped.isActive)}
@@ -595,7 +600,7 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
 
             <WidgetCardIdentity
               title={mapped.title}
-              state={command?.text ?? (size === 'S' && mapped.value !== undefined && !command ? undefined : stateText || undefined)}
+              state={command?.text ?? (size === 'S' && (mapped.value !== undefined || (mapped.family === 'timer' && timerValue)) && !command ? undefined : stateText || undefined)}
               stateIcon={command?.Icon ?? stateIcon}
               stateColor={command?.color ?? (mapped.stateAccent ? 'var(--tile-accent)' : undefined)}
               value={mapped.family === 'timer' ? timerValue : mapped.value} staleLabel={mapped.family === 'timer' ? null : staleLabel}

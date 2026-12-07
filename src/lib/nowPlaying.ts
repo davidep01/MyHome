@@ -9,6 +9,13 @@ import { supportsCardFeature } from './cardCapabilities'
 
 export type NowPlayingKind = 'movie' | 'episode' | 'music' | 'channel' | 'app' | 'other'
 export type NowPlayingArtworkKind = 'cover' | 'poster' | 'frame'
+/**
+ * Formato editoriale del contenuto, più fine di `kind` (che resta il contratto
+ * storico con la TV): sceglie etichetta e ripiego grafico quando manca la cover.
+ */
+export type NowPlayingFormat =
+  | 'song' | 'podcast' | 'audiobook' | 'radio'
+  | 'movie' | 'episode' | 'video' | 'channel' | 'app' | 'other'
 
 export interface NowPlayingControls {
   play: boolean
@@ -45,6 +52,7 @@ export interface NowPlaying {
   room?: string
   state: 'playing' | 'paused' | 'buffering'
   kind: NowPlayingKind
+  format: NowPlayingFormat
   title: string
   /** Artista, serie o canale: la riga sotto il titolo. */
   subtitle?: string
@@ -133,6 +141,30 @@ export function nowPlayingKind(attrs: Record<string, unknown>): NowPlayingKind {
   return 'other'
 }
 
+const VIDEO_APPS = /youtube|twitch|vimeo|tiktok/i
+const RADIO_HINTS = /\bradio\b|\bfm\b|tunein|\bin diretta\b|\blive\b/i
+
+/** Formato del contenuto dagli attributi standard di HA (nessuna fonte esterna). */
+export function nowPlayingFormat(attrs: Record<string, unknown>, kind = nowPlayingKind(attrs)): NowPlayingFormat {
+  const type = text(attrs.media_content_type)?.toLowerCase()
+  const app = [text(attrs.app_name), text(attrs.app_id), text(attrs.source)].filter(Boolean).join(' ')
+  if (type === 'podcast' || type === 'episode_podcast') return 'podcast'
+  if (type === 'audiobook') return 'audiobook'
+  if (type === 'video' || (VIDEO_APPS.test(app) && kind !== 'episode')) return 'video'
+  if (type === 'radio' || type === 'station') return 'radio'
+  if (kind === 'music') {
+    const duration = typeof attrs.media_duration === 'number' ? attrs.media_duration : undefined
+    // Solo app/sorgente e id del contenuto: l'artista («Radiohead», «Live») non dice nulla sulla radio.
+    const live = !duration && (RADIO_HINTS.test(app) || RADIO_HINTS.test(text(attrs.media_content_id) ?? ''))
+    return live ? 'radio' : 'song'
+  }
+  if (kind === 'movie') return 'movie'
+  if (kind === 'episode') return 'episode'
+  if (kind === 'channel') return 'channel'
+  if (kind === 'app') return 'app'
+  return 'other'
+}
+
 /** «S2 · E5», «S2» oppure «E5»; undefined se non c'è nulla. */
 export function episodeLabel(attrs: Record<string, unknown>): string | undefined {
   const season = count(attrs.media_season)
@@ -146,12 +178,18 @@ const ARTWORK_KIND: Record<NowPlayingKind, NowPlayingArtworkKind> = {
   music: 'cover', movie: 'poster', episode: 'poster', channel: 'frame', app: 'cover', other: 'cover',
 }
 
+/** Proporzione attesa della cover; i video (YouTube & co.) sono fotogrammi 16:9, non locandine. */
+function artworkKindFor(kind: NowPlayingKind, format: NowPlayingFormat): NowPlayingArtworkKind {
+  return format === 'video' ? 'frame' : ARTWORK_KIND[kind]
+}
+
 function toNowPlaying(entity: NowPlayingEntity, options: NowPlayingOptions): NowPlaying | null {
   if (!entity.entity_id.startsWith('media_player.')) return null
   const state = entity.state === 'playing' || entity.state === 'paused' || entity.state === 'buffering' ? entity.state : null
   if (!state) return null
   const attrs = entity.attributes ?? {}
   const kind = nowPlayingKind(attrs)
+  const format = nowPlayingFormat(attrs, kind)
   const mediaTitle = text(attrs.media_title)
   const channel = text(attrs.media_channel)
   const app = text(attrs.app_name) ?? text(attrs.source)
@@ -181,6 +219,7 @@ function toNowPlaying(entity: NowPlayingEntity, options: NowPlayingOptions): Now
     ...(room ? { room } : {}),
     state,
     kind,
+    format,
     title,
     ...(subtitle ? { subtitle } : {}),
     ...(episodeLabel(attrs) ? { episodeLabel: episodeLabel(attrs) } : {}),
@@ -188,7 +227,7 @@ function toNowPlaying(entity: NowPlayingEntity, options: NowPlayingOptions): Now
     ...(kind === 'channel' && mediaTitle && channel ? { program: mediaTitle } : {}),
     ...(app ? { app } : {}),
     contentKey,
-    ...(sources.length ? { artwork: { sources, kind: ARTWORK_KIND[kind], contentKey, ...(revision ? { revision } : {}) } } : {}),
+    ...(sources.length ? { artwork: { sources, kind: artworkKindFor(kind, format), contentKey, ...(revision ? { revision } : {}) } } : {}),
     ...(icon ? { appIcon: icon } : {}),
     ...(position !== undefined && duration !== undefined && duration > 0 && state !== 'buffering'
       ? { progress: { position, duration, ...(text(attrs.media_position_updated_at) ? { updatedAt: text(attrs.media_position_updated_at) } : {}), playing: state === 'playing' } }

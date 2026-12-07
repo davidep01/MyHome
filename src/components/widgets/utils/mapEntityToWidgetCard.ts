@@ -1,7 +1,7 @@
 import type { HassEntity } from 'home-assistant-js-websocket'
 import {
-  Battery, CircleArrowUp, Gauge, Home, ListChecks, Siren,
-  Timer, ToggleRight, UserRound, Wifi,
+  Activity, Battery, BatteryFull, BatteryLow, BatteryMedium, CircleArrowUp, Columns2, DoorClosed, DoorOpen,
+  Fence, Gauge, Home, ListChecks, ScrollText, Siren, Sun, Timer, ToggleRight, UserRound, Warehouse, Wifi,
 } from 'lucide-react'
 import {
   AnimBell, AnimBlinds, AnimBlindsMoving, AnimBot, AnimCamera, AnimCloudSun,
@@ -21,7 +21,8 @@ export { entityName, type WidgetFamily } from '../../../lib/entityCard'
  * la chiave d'icona diventa il componente animato.
  */
 const ICONS: Record<CardIconKey, ElementType> = {
-  Battery, CircleArrowUp, Gauge, Home, ListChecks, Siren, Timer, ToggleRight, UserRound, Wifi,
+  Activity, Battery, BatteryFull, BatteryLow, BatteryMedium, CircleArrowUp, Columns2, DoorClosed, DoorOpen,
+  Fence, Gauge, Home, ListChecks, ScrollText, Siren, Sun, Timer, ToggleRight, UserRound, Warehouse, Wifi,
   AnimBell, AnimBlinds, AnimBlindsMoving, AnimBot, AnimCamera, AnimCloudSun, AnimDroplet,
   AnimEqualizer, AnimFan, AnimFlame, AnimLightbulb, AnimLock, AnimMist, AnimPower, AnimRadar,
   AnimShield, AnimSnowflake, AnimSparkles, AnimSpeaker, AnimThermometer, AnimTv, AnimWind, AnimZap,

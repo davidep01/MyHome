@@ -32,7 +32,7 @@ describe('widget data honesty', () => {
   it('distinguishes jammed and transitioning locks from locked', () => {
     expect(map('lock.door', 'jammed')).toMatchObject({ state: 'Inceppata', status: 'error', accentColor: widgetTones.critical.color })
     expect(map('lock.door', 'unlocking')).toMatchObject({ state: 'In sblocco', status: 'warning' })
-    expect(map('lock.door', 'locked')).toMatchObject({ state: 'Bloccata', status: 'locked' })
+    expect(map('lock.door', 'locked')).toMatchObject({ state: 'Chiusa', status: 'locked' })
   })
 
   it('does not confuse disarmed with armed', () => {

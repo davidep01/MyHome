@@ -7,6 +7,7 @@ import { Play, RotateCw, Video } from 'lucide-react'
 import { useHAEntity } from '../../hooks/useHAEntity'
 import { useActiveWhenVisible } from '../../hooks/useActiveWhenVisible'
 import { haApi } from '../../api/backend'
+import { isLabEntityId } from '../../api/ha-websocket'
 import {
   getCameraPreviewEntityId,
   getCameraStreamUrl,
@@ -131,6 +132,7 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
   const previewEntity = useHAEntity(previewEntityId)
   const previewAvailable = isCameraPreviewAvailable(entityId, previewEntityId, previewEntity?.attributes)
   const cameraLabel = entityName(entity)
+  const labPicture = isLabEntityId(entityId) && typeof entity?.attributes?.entity_picture === 'string' ? entity.attributes.entity_picture : ''
   const mjpegLoadedRef = useRef(false)
   /** Primo frame MJPEG arrivato (in gara: il MJPEG vince e l'HLS si spegne). */
   const mjpegWinRef = useRef<() => void>(() => {})
@@ -143,6 +145,8 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
 
   useEffect(() => {
     if (unavailable) { setMode('error'); return }
+    // Laboratorio widget: istantanea simulata locale, nessuna richiesta al backend.
+    if (labPicture) { setSnap(labPicture); setSnapAt(Date.now() - 11_000); setMode('snapshot'); return }
     // Fuori dallo schermo o display spento → nessun flusso attivo.
     if (!streamActive) { setMode('paused'); return }
 
@@ -491,13 +495,13 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
         streamVideo.load()
       }
     }
-  }, [entityId, previewEntityId, previewAvailable, preferLive, unavailable, streamActive, retryKey, muted, canTryLive])
+  }, [entityId, previewEntityId, previewAvailable, preferLive, unavailable, streamActive, retryKey, muted, canTryLive, labPicture])
 
   // ── Snapshot polling — solo quando nessun flusso live è disponibile ──
   // Il backend serve un fotogramma condiviso ogni 10 s (`X-Snapshot-At`): si
   // interroga ogni 10 s e l'orario mostrato è quello vero del fotogramma.
   useEffect(() => {
-    if (!streamActive || unavailable || (mode !== 'snapshot' && mode !== 'error')) return
+    if (labPicture || !streamActive || unavailable || (mode !== 'snapshot' && mode !== 'error')) return
     let cancelled = false
     let objectUrl = ''
     const controller = new AbortController()
@@ -532,7 +536,7 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
       clearTimeout(retry)
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [mode, previewEntityId, previewEntity?.attributes?.timestamp, streamActive, unavailable, canTryLive, snapshotIntervalMs, snapshotDelayMs])
+  }, [mode, previewEntityId, previewEntity?.attributes?.timestamp, streamActive, unavailable, canTryLive, snapshotIntervalMs, snapshotDelayMs, labPicture])
 
   // ── Stato del flusso per badge/etichette (macchina a stati pura) ──
   const previousMode = useRef<Mode>('connecting')
