@@ -1,7 +1,7 @@
 name: "tvsign per S.I.M.I."
 description: "Firma l'app S.I.M.I. per Apple TV con un Apple Account gratuito e la rinnova prima che scada"
 # <versione di tvsign>-<revisione del pacchetto>: cambia quando cambia l'immagine o il wrapper.
-version: "1.0.2-2"
+version: "1.0.2-3"
 slug: "simi_tvsign"
 url: "https://github.com/davidep01/MyHome/tree/main/ha-addon-tvsign"
 init: false
