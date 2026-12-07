@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 /**
  * Registro della flotta kiosk (§4.5): ogni tablet manda un heartbeat periodico
  * con il proprio stato (batteria, schermo, luminosità, pagina); la regia lo
@@ -84,7 +83,7 @@ export function issueKioskCommand(input: KioskCommand, now = Date.now()): string
   for (const [id, item] of pendingCommands) if (item.expires <= now) pendingCommands.delete(id)
   const targets = input.target === 'all' ? [...devices.keys()] : devices.has(input.target) ? [input.target] : []
   if (!targets.length || pendingCommands.size >= 100) return null
-  const commandId = randomUUID()
+  const commandId = globalThis.crypto.randomUUID()
   pendingCommands.set(commandId, { command: input.command, targets: new Set(targets), expires: now + 90_000 })
   for (const target of targets) devices.get(target)!.lastCommand = {
     commandId, command: input.command, status: 'pending', ok: false, at: new Date(now).toISOString(),
