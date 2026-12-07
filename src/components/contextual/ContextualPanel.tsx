@@ -7,6 +7,8 @@ import { useUIStore } from '../../store/ui'
 import { stateLabel } from '../widgets/utils/stateLabel'
 import { entityName } from '../widgets/utils/mapEntityToWidgetCard'
 import { tokens } from '../../design/tokens'
+import { useGuestMode } from '../../hooks/useGuestMode'
+import { isPersonalEntity } from '../../lib/guestMode'
 
 const domainMeta: Record<string, { Icon: React.ElementType; color: string }> = {
   climate: { Icon: Flame, color: tokens.accent.orange },
@@ -19,6 +21,8 @@ export function ContextualPanel({ entityId }: { entityId: string }) {
   const entity = useHAEntity(entityId)
   const setSelectedEntity = useUIStore((s) => s.setSelectedEntity)
   const [attempt, setAttempt] = useState(0)
+  const guest = useGuestMode()
+  if (guest && entity && isPersonalEntity(entity)) return <p className="p-4 text-[var(--ink-secondary)]">Contenuto personale nascosto in modalità ospiti.</p>
   const domain = entityId.split('.')[0]
   const meta = domainMeta[domain] ?? { Icon: Cpu, color: tokens.accent.blue }
   const Icon = meta.Icon
@@ -27,7 +31,10 @@ export function ContextualPanel({ entityId }: { entityId: string }) {
     ? 'Non disponibile'
     : domain === 'camera' && entity.state !== 'unavailable'
       ? 'Disponibile'
-      : stateLabel(entity.state)
+      // Genere coerente con la riga del dettaglio e con la tessera: «la luce è Accesa».
+      : domain === 'light' && (entity.state === 'on' || entity.state === 'off')
+        ? (entity.state === 'on' ? 'Accesa' : 'Spenta')
+        : stateLabel(entity.state)
 
   return (
     <div className="flex flex-col">
@@ -45,7 +52,7 @@ export function ContextualPanel({ entityId }: { entityId: string }) {
         <button
           type="button"
           onClick={() => setSelectedEntity(null)}
-          className="tap-target flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fill-subtle)] text-[var(--ink-secondary)] transition hover:text-[var(--ink)] active:scale-95"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--fill-subtle)] text-[var(--ink-secondary)] transition hover:text-[var(--ink)] active:scale-95"
           aria-label="Chiudi"
         >
           <X size={16} aria-hidden="true" />

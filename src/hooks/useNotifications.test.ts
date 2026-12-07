@@ -14,6 +14,17 @@ function entity(entityId: string, state: string, attributes: Record<string, unkn
 }
 
 describe('live notifications', () => {
+  it('ospiti: nasconde notifiche personali e presenza, conservando gli allarmi di sicurezza', () => {
+    const entities = [
+      entity('persistent_notification.personale', 'notifying', { title: 'Messaggio privato', message: 'Mario rientra alle 18' }),
+      entity('person.mario', 'home', { battery_level: 5 }),
+      entity('binary_sensor.presenza', 'on', { device_class: 'occupancy', battery_level: 5 }),
+      entity('binary_sensor.fumo', 'on', { device_class: 'smoke', friendly_name: 'Fumo cucina' }),
+    ]
+    const result = notificationsFromEntities(Object.fromEntries(entities.map(e => [e.entity_id, e])), { guestMode: true })
+    expect(result.map(n => n.entityId)).toEqual(['binary_sensor.fumo'])
+    expect(result[0].severity).toBe('critical')
+  })
   it('uses natural Italian for an open door or window', () => {
     const opening = entity('binary_sensor.finestra_cucina', 'on', {
       device_class: 'window',

@@ -1,7 +1,9 @@
+import { useHomeViewEditor } from '../hooks/useHomeViewEditor'
+import { favoriteSizeFor } from '../lib/homeView/seed'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Boxes, Check, Eye, EyeOff, Layers, Pencil, Plus, Save, Search, Trash2, WandSparkles, X,
+  Boxes, Check, Eye, EyeOff, Layers, Pencil, Plus, Save, Search, Star, Trash2, WandSparkles, X,
 } from 'lucide-react'
 import { GlassCard } from '../components/glass/GlassCard'
 import { GlassSheet } from '../components/glass/GlassSheet'
@@ -18,7 +20,7 @@ import { cn } from '../lib/utils'
 import { applyVisibilitySelection, DEVICE_CATEGORY_OPTIONS, legacyConfiguredEntityIds } from '../lib/deviceSetup'
 import { LegacyActivationBanner } from '../components/entities/LegacyActivationBanner'
 import { entityName } from '../components/widgets/utils/mapEntityToWidgetCard'
-import { isCameraEntity } from '../lib/entityVisibility'
+import { isCameraEntity, isDashboardCardEntity } from '../lib/entityVisibility'
 import {
   DeviceSetupWizard, type DeviceSetupRegistryMeta,
 } from '../components/entities/DeviceSetupWizard'
@@ -45,6 +47,7 @@ const CARD_SIZE_OPTIONS: { value: WidgetVisualSize; label: string; description: 
  * HA (lì si gestiscono): mai più entity_id digitati a mano.
  */
 export function EntitiesPage() {
+  const homeEditor = useHomeViewEditor()
   const entities = useEntityStore((s) => s.entities)
   const connected = useEntityStore((s) => s.connectionStatus === 'connected')
   const { data: config, isPending: configPending, isError: configError, error: configQueryError } = useDashboardConfig()
@@ -395,6 +398,7 @@ export function EntitiesPage() {
         )}
       </GlassCard>
 
+      {homeEditor.error && <p role="alert" className="text-[var(--ink-secondary)]">{homeEditor.error}</p>}
       {/* Tabella */}
       <GlassCard className="min-h-0 flex-1 overflow-y-auto !p-2">
         {!connected && Object.keys(entities).length === 0 ? (
@@ -423,6 +427,13 @@ export function EntitiesPage() {
                 onToggleHide={() => toggleHide([row.id], !hidden.includes(row.id))}
                 onEdit={() => setEditId(row.id)}
                 onSetup={() => setWizardInvocation({ entityId: row.id })}
+                favorite={homeEditor.config?.favorites.some((f) => f.id === row.id)}
+                onFavorite={!readOnly && !row.isHidden && !row.haHidden && isDashboardCardEntity(row.id, overrides) && overrides[row.id]?.hero !== 'never' ? () => {
+                  const favorites = homeEditor.config?.favorites
+                  if (!favorites || favorites.some((f) => f.id === row.id)) return
+                  void homeEditor.save({ favorites: [...favorites, { id: row.id, size: favoriteSizeFor(row.id, overrides) }] })
+                } : undefined}
+                favoritePending={homeEditor.saving}
               />
             ))}
             {rows.length > cap && (
@@ -518,7 +529,7 @@ interface RowData {
 }
 
 function EntityRow({
-  row, checked, disabled, onCheck, onRename, onToggleHide, onEdit, onSetup,
+  row, checked, disabled, onCheck, onRename, onToggleHide, onEdit, onSetup, favorite, onFavorite, favoritePending,
 }: {
   row: RowData
   checked: boolean
@@ -528,6 +539,9 @@ function EntityRow({
   onToggleHide: () => void
   onEdit: () => void
   onSetup: () => void
+  favorite?: boolean
+  onFavorite?: () => void
+  favoritePending?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(row.name)
@@ -610,6 +624,9 @@ function EntityRow({
       >
         {row.isHidden || row.haHidden ? <EyeOff size={15} /> : <Eye size={15} />}
       </button>
+      {onFavorite && <button type="button" disabled={favorite || favoritePending} onClick={onFavorite} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--fill-subtle)] text-[var(--action-blue)]" aria-label={favorite ? `${row.name} nei preferiti` : `Promuovi a preferito: ${row.name}`}>
+        <Star size={16} fill={favorite ? 'currentColor' : 'none'} />
+      </button>}
       <button type="button" onClick={onSetup} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--action-blue)]/12 text-[var(--action-blue)] hover:bg-[var(--action-blue)]/18" aria-label={`Configura categoria e stanza di ${row.name}`}>
         <WandSparkles size={15} />
       </button>

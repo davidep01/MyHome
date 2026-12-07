@@ -6,6 +6,10 @@ export type HAConnectionStatus = 'idle' | 'connecting' | 'connected' | 'disconne
 
 interface EntityStore {
   entities: HassEntities
+  /** Ultimo stato REALE ricevuto dalla sorgente (mai ottimistico): base della conferma comandi. */
+  realEntities: HassEntities
+  /** Ripristina l'entità allo stato reale (rollback di un ottimismo non confermato). */
+  revertToReal: (entityId: string) => void
   connected: boolean
   hydrated: boolean
   lastSyncAt: number | null
@@ -32,6 +36,11 @@ const retiredGenerations = new Set<string>()
 
 export const useEntityStore = create<EntityStore>((set, get) => ({
   entities: {},
+  realEntities: {},
+  revertToReal: (entityId) => set((s) => {
+    const real = s.realEntities[entityId]
+    return real && s.entities[entityId] !== real ? { entities: { ...s.entities, [entityId]: real } } : s
+  }),
   connected: false,
   hydrated: false,
   lastSyncAt: null,
@@ -41,11 +50,11 @@ export const useEntityStore = create<EntityStore>((set, get) => ({
     if (state.sourceGeneration === sourceGeneration || retiredGenerations.has(sourceGeneration)) return state
     if (state.sourceGeneration) retiredGenerations.add(state.sourceGeneration)
     if (retiredGenerations.size > 64) retiredGenerations.delete(retiredGenerations.values().next().value!)
-    return { sourceGeneration, entities: {}, criticalEpisodes: {}, hydrated: false, lastSyncAt: null, connected: false, connectionStatus: 'connecting' }
+    return { sourceGeneration, entities: {}, realEntities: {}, criticalEpisodes: {}, hydrated: false, lastSyncAt: null, connected: false, connectionStatus: 'connecting' }
   }),
   connectionStatus: 'idle',
   setEntities: (entities) => set((state) => ({
-    entities, hydrated: Object.keys(entities).length > 0, lastSyncAt: Date.now(),
+    entities, realEntities: entities, hydrated: Object.keys(entities).length > 0, lastSyncAt: Date.now(),
     criticalEpisodes: updateCriticalEpisodes(state.criticalEpisodes, Object.values(entities)),
   })),
   applyEntityDelta: (changed, removed) => set((s) => {
@@ -53,7 +62,10 @@ export const useEntityStore = create<EntityStore>((set, get) => ({
     const entities: HassEntities = { ...s.entities }
     for (const entity of changed) entities[entity.entity_id] = entity
     for (const id of removed) delete entities[id]
-    return { entities, lastSyncAt: Date.now(), criticalEpisodes: updateCriticalEpisodes(s.criticalEpisodes, changed) }
+    const realEntities: HassEntities = { ...s.realEntities }
+    for (const entity of changed) realEntities[entity.entity_id] = entity
+    for (const id of removed) delete realEntities[id]
+    return { entities, realEntities, lastSyncAt: Date.now(), criticalEpisodes: updateCriticalEpisodes(s.criticalEpisodes, changed) }
   }),
   setConnected: (connected) => set({ connected }),
   setConnectionStatus: (connectionStatus, lastError) => set({

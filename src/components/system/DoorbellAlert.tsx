@@ -19,6 +19,8 @@ import { entityName } from '../widgets/utils/mapEntityToWidgetCard'
 import { visibleShortcuts } from '../../lib/actionShortcuts'
 import { ShortcutActionButton } from '../controls/ShortcutActionButton'
 import { useUIStore } from '../../store/ui'
+import { useGuestMode } from '../../hooks/useGuestMode'
+import { useGuestCommandConfirmation } from '../../hooks/useGuestCommandConfirmation'
 
 type Recog = { status: 'scanning' | 'done' | 'error'; name?: string; known?: boolean }
 type Tone = 'scan' | 'known' | 'unknown' | 'none' | 'error'
@@ -57,6 +59,7 @@ function describe(r: Recog | null, known: string[], vision: boolean): { title: s
 }
 
 export function DoorbellAlert({ kiosk = false, doorbells, vision = false }: { kiosk?: boolean; doorbells?: DoorbellDevice[]; vision?: boolean }) {
+  const guest = useGuestMode()
   const { active, dismiss, autoDismissMs } = useDoorbells(doorbells)
   const entities = useEntityStore((s) => s.entities)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -92,7 +95,7 @@ export function DoorbellAlert({ kiosk = false, doorbells, vision = false }: { ki
     [entities],
   )
 
-  const recognitionEnabled = shouldRecognizeDoorbell(ringing, hasCamera, vision, active?.test === true)
+  const recognitionEnabled = !guest && shouldRecognizeDoorbell(ringing, hasCamera, vision, active?.test === true)
 
   // Run Gemini Vision recognition once per verified real ring. Test rings never
   // upload snapshots or reference photos.
@@ -108,7 +111,9 @@ export function DoorbellAlert({ kiosk = false, doorbells, vision = false }: { ki
     return () => { cancelled = true; controller.abort() }
   }, [recognitionEnabled, cameraEntityId, ringAt, doorbellId])
 
-  const { title, pill, tone } = describe(recog, personNames, recognitionEnabled)
+  const { title, pill, tone } = guest
+    ? { title: 'Qualcuno alla porta', pill: 'Campanello attivo', tone: 'scan' as const }
+    : describe(recog, personNames, recognitionEnabled)
   const toneColor = TONE_COLOR[tone]
   const countdownSec = autoDismissMs / 1000
 
@@ -251,6 +256,7 @@ export function DoorbellAlert({ kiosk = false, doorbells, vision = false }: { ki
  * prolungata 900ms (canone), con riempimento di progresso e stato live.
  */
 function HoldUnlockButton({ entityId, simulated = false }: { entityId: string; simulated?: boolean }) {
+  const { confirm, confirmation } = useGuestCommandConfirmation()
   const entity = useEntityStore((s) => s.entities[entityId])
   const setOptimisticState = useEntityStore((s) => s.setOptimisticState)
   const { heavy } = useHaptic()
@@ -279,12 +285,16 @@ function HoldUnlockButton({ entityId, simulated = false }: { entityId: string; s
       heavy()
       const current = useEntityStore.getState().entities[entityId]
       if (simulatedRef.current || !current || ['unlocked', 'unlocking', 'unknown', 'unavailable'].includes(current.state)) return
-      setPending(true)
-      void performEntityAction(entityId,
-        () => setOptimisticState(entityId, 'unlocking'),
-        () => callService('lock', 'unlock', { entity_id: entityId }),
-        () => setOptimisticState(entityId, current.state),
-      ).catch(() => setFailed(true)).finally(() => setPending(false))
+      confirm(() => {
+        const latest = useEntityStore.getState().entities[entityId]
+        if (simulatedRef.current || !latest || latest.state !== 'locked') return
+        setPending(true)
+        void performEntityAction(entityId,
+          () => setOptimisticState(entityId, 'unlocking'),
+          () => callService('lock', 'unlock', { entity_id: entityId }),
+          () => setOptimisticState(entityId, latest.state),
+        ).catch(() => setFailed(true)).finally(() => setPending(false))
+      }, `aprire ${name}`)
     }, 900)
   }
   const cancel = () => {
@@ -294,6 +304,8 @@ function HoldUnlockButton({ entityId, simulated = false }: { entityId: string; s
   }
 
   return (
+    <>
+    {confirmation}
     <button
       onPointerDown={start}
       onPointerUp={cancel}
@@ -330,5 +342,6 @@ function HoldUnlockButton({ entityId, simulated = false }: { entityId: string; s
               : `Tieni premuto: apri ${name}`}
       </span>
     </button>
+    </>
   )
 }

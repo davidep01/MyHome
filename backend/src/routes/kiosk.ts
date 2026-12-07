@@ -2,8 +2,8 @@ import { Hono } from 'hono'
 import { adminOnly } from '../lib/security.js'
 import { broadcastKioskCommand } from '../lib/ha-stream.js'
 import {
-  issueKioskCommand, DEVICE_ID_PATTERN, listKioskDevices, parseKioskCommand, recordKioskCommandResult,
-  recordKioskHeartbeat,
+  issueKioskCommand, DEVICE_ID_PATTERN, isVersionLabel, KIOSK_PLATFORMS, listKioskDevices, parseKioskCommand,
+  parseSignatureExpiry, parseSignedAt, recordKioskCommandResult, recordKioskHeartbeat,
 } from '../lib/kiosk-fleet.js'
 import { ensureKioskFleetLoaded, persistKioskFleetIfNeeded } from '../lib/kiosk-fleet-store.js'
 
@@ -47,6 +47,14 @@ kioskRouter.post('/heartbeat', async (c) => {
     nativeAudio: typeof body.nativeAudio === 'boolean' ? body.nativeAudio : undefined,
     audioChannel: enumValue(body.audioChannel, ['initializing', 'ready', 'needs-interaction', 'error']),
     audioPlaying: typeof body.audioPlaying === 'boolean' ? body.audioPlaying : undefined,
+    platform: enumValue(body.platform, KIOSK_PLATFORMS),
+    appVersion: isVersionLabel(body.appVersion) ? body.appVersion : undefined,
+    appBuild: isVersionLabel(body.appBuild) ? body.appBuild : undefined,
+    osVersion: cleanLabel(body.osVersion, 40),
+    model: cleanLabel(body.model, 40),
+    signatureExpiresAt: parseSignatureExpiry(body.signatureExpiresAt),
+    signedAt: parseSignedAt(body.signedAt),
+    connection: enumValue(body.connection, ['stream', 'poll'] as const),
   })
   if (accepted) persistKioskFleetIfNeeded()
   return accepted ? c.json({ ok: true as const }) : c.json({ error: 'Heartbeat rifiutato' }, 400)

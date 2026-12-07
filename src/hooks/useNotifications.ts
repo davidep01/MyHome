@@ -7,6 +7,8 @@ import { isRelevantUnavailableEntity } from '../lib/entityCuration'
 import { useDashboardEntityCuration } from './useDashboardEntityCuration'
 import { useTabletLayout } from './useTabletLayout'
 import { isConfiguredEntity } from '../lib/entityVisibility'
+import { useGuestMode } from './useGuestMode'
+import { isPersonalEntity } from '../lib/guestMode'
 
 export interface HANotification {
   id: string
@@ -29,11 +31,13 @@ export function notificationsFromEntities(
      * Assente = nessun filtro (compatibilità per i chiamanti puri).
      */
     isConfigured?: (entityId: string) => boolean
+    guestMode?: boolean
   } = {},
 ): HANotification[] {
   const notifications: HANotification[] = []
 
   for (const [entityId, entity] of Object.entries(entities)) {
+      if (options.guestMode && isPersonalEntity(entity)) continue
       // ── HA persistent notifications ──────────────────────────────
       if (entityId.startsWith('persistent_notification.') && entity.state !== 'dismissed') {
         notifications.push({
@@ -128,6 +132,7 @@ export function notificationsFromEntities(
 }
 
 export function useNotifications(): HANotification[] {
+  const guestMode = useGuestMode()
   const entities = useEntityStore((s) => s.entities)
   const episodes = useEntityStore((state) => state.criticalEpisodes)
   const excludedEntityIds = useDashboardEntityCuration()
@@ -136,7 +141,8 @@ export function useNotifications(): HANotification[] {
     () => notificationsFromEntities(withRetainedCriticalEntities(entities, episodes), {
       excludedEntityIds,
       isConfigured: (entityId) => isConfiguredEntity(entityId, overrides),
+      guestMode,
     }),
-    [entities, episodes, excludedEntityIds, overrides],
+    [entities, episodes, excludedEntityIds, overrides, guestMode],
   )
 }

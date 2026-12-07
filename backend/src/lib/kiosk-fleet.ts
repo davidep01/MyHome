@@ -23,7 +23,28 @@ export interface KioskHeartbeat {
   nativeAudio?: boolean
   audioChannel?: 'initializing' | 'ready' | 'needs-interaction' | 'error'
   audioPlaying?: boolean
+  /** Piattaforma del client: kiosk web (Fully/browser) o app nativa Apple TV. */
+  platform?: KioskPlatform
+  /** App nativa: versione marketing e numero di build (CFBundleShortVersionString / CFBundleVersion). */
+  appVersion?: string
+  appBuild?: string
+  /** Sistema operativo e modello del dispositivo (es. "tvOS 27.2.1", "AppleTV14,1"). */
+  osVersion?: string
+  model?: string
+  /**
+   * App Apple TV firmata con un Apple ID gratuito: scadenza del profilo di
+   * provisioning letta dall'app stessa (ISO). È ciò che tvsign deve rinnovare
+   * prima che l'app smetta di aprirsi.
+   */
+  signatureExpiresAt?: string
+  /** Quando quel profilo è stato emesso (CreationDate): l'ultima firma, cioè l'ultimo rinnovo o deploy. */
+  signedAt?: string
+  /** Canale dati in uso sul client ('stream' SSE o 'poll' di ripiego). */
+  connection?: 'stream' | 'poll'
 }
+
+export const KIOSK_PLATFORMS = ['web', 'tvos'] as const
+export type KioskPlatform = typeof KIOSK_PLATFORMS[number]
 
 /**
  * Esito dell'ultimo comando remoto. Serve perché l'invio è un broadcast SSE:
@@ -121,18 +142,37 @@ export function listKioskDevices(now = Date.now()): KioskDeviceStatus[] {
     }))
 }
 
-/** Ciò che sopravvive a un riavvio: chi è il tablet e quando l'abbiamo sentito. */
+/**
+ * Ciò che sopravvive a un riavvio: chi è il dispositivo, quando l'abbiamo
+ * sentito e — per l'Apple TV — quale build aveva e quando scade la sua firma.
+ * Quest'ultima va ricordata proprio quando l'app smette di rispondere: un'app
+ * scaduta non manda più heartbeat, e "scaduta il …" è la diagnosi.
+ */
 export interface PersistedKioskDevice {
   deviceId: string
   name?: string
   lastSeen: number
+  platform?: KioskPlatform
+  appVersion?: string
+  appBuild?: string
+  signatureExpiresAt?: string
+  signedAt?: string
 }
 
 /** Un tablet sparito da più di 30 giorni non è "offline": è stato dismesso. */
 export const KIOSK_FORGET_AFTER_MS = 30 * 24 * 60 * 60_000
 
 export function persistableKioskFleet(): PersistedKioskDevice[] {
-  return [...devices.values()].map(({ deviceId, name, lastSeen }) => ({ deviceId, ...(name ? { name } : {}), lastSeen }))
+  return [...devices.values()].map(({ deviceId, name, lastSeen, platform, appVersion, appBuild, signatureExpiresAt, signedAt }) => ({
+    deviceId,
+    ...(name ? { name } : {}),
+    lastSeen,
+    ...(platform ? { platform } : {}),
+    ...(appVersion ? { appVersion } : {}),
+    ...(appBuild ? { appBuild } : {}),
+    ...(signatureExpiresAt ? { signatureExpiresAt } : {}),
+    ...(signedAt ? { signedAt } : {}),
+  }))
 }
 
 /**
@@ -145,14 +185,50 @@ export function restoreKioskFleet(entries: unknown, now = Date.now()): number {
   let restored = 0
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object') continue
-    const { deviceId, name, lastSeen } = entry as Record<string, unknown>
+    const { deviceId, name, lastSeen, platform, appVersion, appBuild, signatureExpiresAt, signedAt } = entry as Record<string, unknown>
     if (typeof deviceId !== 'string' || !DEVICE_ID_PATTERN.test(deviceId) || devices.has(deviceId)) continue
     if (typeof lastSeen !== 'number' || !Number.isFinite(lastSeen) || lastSeen > now || now - lastSeen > KIOSK_FORGET_AFTER_MS) continue
     if (devices.size >= MAX_DEVICES) break
-    devices.set(deviceId, { deviceId, ...(typeof name === 'string' && name.trim() ? { name: name.trim().slice(0, 60) } : {}), lastSeen })
+    devices.set(deviceId, {
+      deviceId,
+      ...(typeof name === 'string' && name.trim() ? { name: name.trim().slice(0, 60) } : {}),
+      lastSeen,
+      ...(platform === 'web' || platform === 'tvos' ? { platform } : {}),
+      ...(isVersionLabel(appVersion) ? { appVersion } : {}),
+      ...(isVersionLabel(appBuild) ? { appBuild } : {}),
+      ...(parseSignatureExpiry(signatureExpiresAt, now) ? { signatureExpiresAt: parseSignatureExpiry(signatureExpiresAt, now) } : {}),
+      ...(parseSignedAt(signedAt, now) ? { signedAt: parseSignedAt(signedAt, now) } : {}),
+    })
     restored += 1
   }
   return restored
+}
+
+/** Versione o build di un'app: cifre, punti, trattini e lettere, al massimo 32 caratteri. */
+export function isVersionLabel(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/.test(value)
+}
+
+/**
+ * Scadenza della firma riportata dall'app: data ISO plausibile (non oltre un
+ * anno nel futuro, non più vecchia di 30 giorni). Normalizzata in ISO UTC.
+ */
+export function parseSignatureExpiry(value: unknown, now = Date.now()): string | undefined {
+  if (typeof value !== 'string' || value.length > 40) return undefined
+  const at = Date.parse(value)
+  if (!Number.isFinite(at) || at > now + 400 * 24 * 60 * 60_000 || at < now - KIOSK_FORGET_AFTER_MS) return undefined
+  return new Date(at).toISOString()
+}
+
+/**
+ * Data di emissione del profilo riportata dall'app: nel passato (tolleranza di
+ * un'ora per gli orologi), non più vecchia di 30 giorni. Normalizzata in ISO UTC.
+ */
+export function parseSignedAt(value: unknown, now = Date.now()): string | undefined {
+  if (typeof value !== 'string' || value.length > 40) return undefined
+  const at = Date.parse(value)
+  if (!Number.isFinite(at) || at > now + 60 * 60_000 || at < now - KIOSK_FORGET_AFTER_MS) return undefined
+  return new Date(at).toISOString()
 }
 
 export function resetKioskFleet(): void {
@@ -195,4 +271,10 @@ export function parseKioskCommand(input: unknown): KioskCommand | null {
   }
   if (record.value !== undefined) return null
   return { target, command: command as KioskCommandName }
+}
+
+/** Il tablet si è collegato (heartbeat) di recente: id noto alla flotta e visto negli ultimi 30 giorni. */
+export function isKnownKioskDevice(deviceId: string, now = Date.now()): boolean {
+  const device = devices.get(deviceId)
+  return Boolean(device) && now - (device as StoredDevice).lastSeen <= KIOSK_FORGET_AFTER_MS
 }

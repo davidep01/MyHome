@@ -479,3 +479,11 @@ export function recentDoorbellActivityKey(entityId: string, maxAgeMs = 30_000): 
   const eventKey = typeof contextId === 'string' && contextId ? contextId : new Date(changedAt).toISOString()
   return `${entityId}:${eventKey}`
 }
+
+/**
+ * Stato corrente di un'entità dal feed condiviso, `null` se il feed non lo
+ * conosce (HA irraggiungibile o snapshot non ancora arrivato).
+ */
+export function getHAEntityState(entityId: string): string | null {
+  return snapshot.get(entityId)?.state ?? null
+}

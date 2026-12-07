@@ -91,6 +91,55 @@ export function mediaArtworkSources(attributes?: Record<string, unknown>): strin
   }))]
 }
 
+const CONTENT_KEY_ATTRIBUTES = [
+  'media_content_type',
+  'media_content_id',
+  'media_title',
+  'media_artist',
+  'media_album_name',
+  'media_series_title',
+  'media_season',
+  'media_episode',
+  'media_channel',
+  'app_id',
+] as const
+
+/**
+ * Identità stabile del contenuto in riproduzione: chiave per scartare le
+ * risposte tardive del contenuto precedente. Stringa completa (niente hash,
+ * quindi niente collisioni) e volutamente senza URL immagine, posizione e
+ * volume: un URL che ruota non deve azzerare la cover.
+ */
+export function mediaContentKey(playerId: string, attributes?: Record<string, unknown>): string {
+  const parts = CONTENT_KEY_ATTRIBUTES.map((key) => {
+    const value = attributes?.[key]
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  })
+  return [playerId, ...parts].join('|')
+}
+
+/** Revisione compatta (FNV-1a) di un `contentKey`, per cache browser/proxy. */
+export function mediaContentRevision(contentKey: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < contentKey.length; index += 1) {
+    hash ^= contentKey.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+/** Icona dell'app: ultimo ripiego, mai presentata come copertina. */
+export function mediaAppIcon(attributes?: Record<string, unknown>): string | undefined {
+  const value = attributes?.app_icon
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+/** Sorgenti di copertina vera: esclude `app_icon`, che resta solo un badge. */
+export function mediaCoverSources(attributes?: Record<string, unknown>): string[] {
+  const icon = mediaAppIcon(attributes)
+  return mediaArtworkSources(attributes).filter((source) => source !== icon)
+}
+
 export function resolveMediaArtwork(attributes?: Record<string, unknown>): string | undefined {
   return mediaArtworkSources(attributes)[0]
 }

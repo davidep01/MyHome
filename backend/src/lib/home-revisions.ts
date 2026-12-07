@@ -2,6 +2,8 @@ import type { DbStore, HomeConfig, HomeRevision, HomeRevisionSummary } from '../
 
 /** Quante versioni tenere: la più recente più MAX_HOME_REVISIONS - 1 precedenti. */
 export const MAX_HOME_REVISIONS = 10
+/** Al massimo metà dei posti per le revisioni scritte dal tablet. */
+export const MAX_KIOSK_REVISIONS = 5
 
 function semanticWidget(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(semanticWidget).join(',')}]`
@@ -38,12 +40,15 @@ function summarize(previous: HomeConfig | undefined, next: HomeConfig): HomeRevi
     && widgetsRemoved === 0
     && JSON.stringify(previous?.order ?? []) !== JSON.stringify(next.order ?? [])
 
-  return { widgetsAdded, widgetsRemoved, widgetsMoved, widgetsResized, widgetsUpdated, reordered }
+  const homeViewChanged = semanticWidget(previous?.homeView ?? null) !== semanticWidget(next.homeView ?? null)
+
+  return { widgetsAdded, widgetsRemoved, widgetsMoved, widgetsResized, widgetsUpdated, reordered, ...(homeViewChanged ? { homeViewChanged } : {}) }
 }
 
 function isNoop(summary: HomeRevisionSummary): boolean {
   return !summary.widgetsAdded && !summary.widgetsRemoved
     && !summary.widgetsMoved && !summary.widgetsResized && !summary.widgetsUpdated && !summary.reordered
+    && !summary.homeViewChanged
 }
 
 export interface RecordHomeRevisionMeta {
@@ -84,10 +89,15 @@ export function recordHomeRevision(
     existing.push({ version: previous.layoutVersion ?? 1, createdAt: previous.updatedAt ?? revision.createdAt,
       createdBy: previous.updatedBy ?? 'system', source: 'edit', summary: summarize(previous, previous), home: structuredClone(previous) })
   }
-  const revisions = [...existing, { ...revision, home: structuredClone(next) }]
-  store.homeRevisions = revisions.length > MAX_HOME_REVISIONS
-    ? revisions.slice(revisions.length - MAX_HOME_REVISIONS)
-    : revisions
+  let revisions = [...existing, { ...revision, home: structuredClone(next) }]
+  // Il tablet non può svuotare la cronologia della regia: le sue revisioni si
+  // potano tra loro (max MAX_KIOSK_REVISIONS), lasciando il resto a desktop/sistema.
+  let kioskCount = revisions.filter((entry) => entry.createdBy === 'tablet').length
+  for (let i = 0; kioskCount > MAX_KIOSK_REVISIONS && i < revisions.length - 1; ) {
+    if (revisions[i].createdBy === 'tablet') { revisions.splice(i, 1); kioskCount -= 1 } else i += 1
+  }
+  if (revisions.length > MAX_HOME_REVISIONS) revisions = revisions.slice(revisions.length - MAX_HOME_REVISIONS)
+  store.homeRevisions = revisions
 }
 
 export type HomeRevisionMeta = Omit<HomeRevision, 'home'>

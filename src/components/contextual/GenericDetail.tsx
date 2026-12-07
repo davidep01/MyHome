@@ -1,7 +1,10 @@
 import { fanControls, fanPercentage, humidityRange, humidityTarget, humidityModes } from '../../lib/airControls'
 import { controlRange, snapControlValue } from '../../lib/controlRange'
-import { performEntityAction } from '../../lib/entityActions'
+import { isCommandBusy, performEntityAction } from '../../lib/entityActions'
+import { CommandStatusLine } from '../widgets/CommandStatusLine'
 import { useEffect, useId, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { describeEntityCard } from '../../lib/entityCard'
 import type { HassEntity } from 'home-assistant-js-websocket'
 import {
   ChevronDown, ChevronUp, Home, Lock, LockOpen, MapPin, Maximize2, Pause, Play, Power, Square,
@@ -17,6 +20,9 @@ import { useActionFeedback } from '../../hooks/useActionFeedback'
 import { cn } from '../../lib/utils'
 import { isSensitiveEntityAttribute } from '../../lib/entityAttributes'
 import { HoldDangerAction } from '../controls/HoldDangerAction'
+import { useGuestMode } from '../../hooks/useGuestMode'
+import { useTabletLayout } from '../../hooks/useTabletLayout'
+import { GuestSensitiveButton } from '../controls/GuestSensitiveButton'
 
 /**
  * Controlli universali del pannello contestuale (Q3): ogni dominio HA ha la
@@ -24,6 +30,8 @@ import { HoldDangerAction } from '../controls/HoldDangerAction'
  * I domini con un detail dedicato (light/climate/media/alarm) non passano di qui.
  */
 export function GenericDetail({ entity }: { entity: HassEntity }) {
+  const guest = useGuestMode()
+  const override = useTabletLayout().data?.deviceOverrides?.[entity.entity_id]
   const domain = entity.entity_id.split('.')[0]
   const setOptimisticState = useEntityStore((s) => s.setOptimisticState)
   const setSelectedEntity = useUIStore((s) => s.setSelectedEntity)
@@ -41,9 +49,11 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
     setPending(true)
     setError(null)
     void performEntityAction(entity.entity_id, () => optimistic?.(), action, rollback)
-      .catch(() => {
+      .catch((err: unknown) => {
+        // Secondo comando mentre il primo è in volo: non è un errore.
+        if (isCommandBusy(err)) return
         actionFailed()
-        setError('Comando non eseguito. Riprova.')
+        setError(err instanceof Error && err.message ? err.message : 'Comando non riuscito')
       })
       .finally(() => {
         busyRef.current = false
@@ -59,8 +69,14 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
   const disabled = unavailable || pending
   const fan = fanControls(attrs)
   const humidity = humidityRange(attrs)
+  const descriptor = describeEntityCard(entity, { entityId: entity.entity_id, type: override?.type })
+  const momentary = descriptor.interaction === 'momentary-hold'
+  const guestGate = guest && domain === 'cover' && ['gate', 'garage', 'garage_door', 'door'].includes(String(attrs.device_class ?? ''))
 
   const on = entity.state === 'on'
+  // Un solo colore per categoria (K11): il comando del dettaglio prende lo
+  // stesso colore della tessera, calcolato dal modello condiviso della card.
+  const categoryColor = describeEntityCard(entity, { entityId: entity.entity_id }).accentColor
   const toggle = () => {
     const next = on ? 'off' : 'on'
     act(
@@ -73,8 +89,10 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
   return (
     <div className={cn('space-y-4', feedbackClass)} aria-busy={pending}>
       {/* ── Controlli per dominio ── */}
-      {(domain === 'switch' || domain === 'input_boolean' || domain === 'automation' || domain === 'remote') && (
-        <ToggleRow label={on ? 'Acceso' : 'Spento'} checked={on} disabled={disabled} onToggle={toggle} />
+      {momentary && <GuestSensitiveButton label={`Apri ${entityName(entity)}`} disabled={disabled}
+        onAction={() => act(() => call(domain === 'button' || domain === 'input_button' ? 'press' : 'turn_on'))} />}
+      {!momentary && (domain === 'switch' || domain === 'input_boolean' || domain === 'automation' || domain === 'remote') && (
+        <ToggleRow label={on ? 'Acceso' : 'Spento'} checked={on} disabled={disabled} onToggle={toggle} color={categoryColor} />
       )}
 
       {domain === 'siren' && (
@@ -89,7 +107,7 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
 
       {domain === 'fan' && (
         <>
-          <ToggleRow label={on ? 'In funzione' : 'Spento'} checked={on} disabled={disabled} onToggle={toggle} />
+          <ToggleRow label={on ? 'Acceso' : 'Spento'} checked={on} disabled={disabled} onToggle={toggle} color={categoryColor} />
           {fan.speed && num(attrs.percentage) !== undefined && (
             <SliderRow
               label="Velocità"
@@ -121,7 +139,7 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
             () => call('oscillate', {oscillating:attrs.oscillating !== true}),
             () => setOptimisticState(entity.entity_id, entity.state, {oscillating:attrs.oscillating !== true}),
             () => setOptimisticState(entity.entity_id, entity.state, {oscillating:attrs.oscillating}),
-          )} />}
+          )} color={categoryColor} />}
           {fan.direction && <OptionChips label="Direzione" options={['Avanti','Indietro']} current={attrs.direction === 'reverse' ? 'Indietro' : 'Avanti'} disabled={disabled || !on} onPick={label => {
             const direction = label === 'Avanti' ? 'forward' : 'reverse'
             act(() => call('set_direction', {direction}), () => setOptimisticState(entity.entity_id, entity.state, {direction}), () => setOptimisticState(entity.entity_id, entity.state, {direction:attrs.direction}))
@@ -131,7 +149,7 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
 
       {domain === 'humidifier' && (
         <>
-          <ToggleRow label={on ? 'Acceso' : 'Spento'} checked={on} disabled={disabled} onToggle={toggle} />
+          <ToggleRow label={on ? 'Acceso' : 'Spento'} checked={on} disabled={disabled} onToggle={toggle} color={categoryColor} />
           {num(attrs.humidity) !== undefined && (
             <SliderRow
               label={`Umidità target${num(attrs.current_humidity) !== undefined ? ` · attuale ${Math.round(num(attrs.current_humidity)!)}%` : ''}`}
@@ -167,22 +185,30 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
       {(domain === 'cover' || domain === 'valve') && (
         <>
           <div className="grid grid-cols-3 gap-2">
-            <ActionButton Icon={ChevronUp} label="Apri" disabled={disabled} onClick={() => act(
+            {guestGate ? <GuestSensitiveButton label="Apri" disabled={disabled} onAction={() => act(
+              () => call('open_cover'),
+              () => { medium(); setOptimisticState(entity.entity_id, 'opening') },
+              () => setOptimisticState(entity.entity_id, entity.state),
+            )} /> : <ActionButton Icon={ChevronUp} label="Apri" disabled={disabled} onClick={() => act(
               () => call(domain === 'valve' ? 'open_valve' : 'open_cover'),
               () => { medium(); setOptimisticState(entity.entity_id, 'opening') },
               () => setOptimisticState(entity.entity_id, entity.state),
-            )} />
+            )} />}
             <ActionButton Icon={Square} label="Stop" disabled={disabled} onClick={() => act(
               () => call(domain === 'valve' ? 'stop_valve' : 'stop_cover'),
               medium,
             )} />
-            <ActionButton Icon={ChevronDown} label="Chiudi" disabled={disabled} onClick={() => act(
+            {guestGate ? <GuestSensitiveButton label="Chiudi" disabled={disabled} onAction={() => act(
+              () => call('close_cover'),
+              () => { medium(); setOptimisticState(entity.entity_id, 'closing') },
+              () => setOptimisticState(entity.entity_id, entity.state),
+            )} /> : <ActionButton Icon={ChevronDown} label="Chiudi" disabled={disabled} onClick={() => act(
               () => call(domain === 'valve' ? 'close_valve' : 'close_cover'),
               () => { medium(); setOptimisticState(entity.entity_id, 'closing') },
               () => setOptimisticState(entity.entity_id, entity.state),
-            )} />
+            )} />}
           </div>
-          {num(attrs.current_position) !== undefined && (
+          {!guestGate && num(attrs.current_position) !== undefined && (
             <SliderRow
               label="Posizione"
               value={num(attrs.current_position) ?? 0}
@@ -261,7 +287,7 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
         />
       )}
 
-      {(domain === 'button' || domain === 'input_button') && (
+      {!momentary && (domain === 'button' || domain === 'input_button') && (
         <ActionButton Icon={Power} label="Premi" primary disabled={disabled} onClick={() => act(() => call('press'), medium)} />
       )}
 
@@ -346,11 +372,8 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="rounded-[14px] bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-700">
-          {error}
-        </p>
-      )}
+      {/* Esito del comando: Invio… → Ricevuto… → Eseguito | errore (testo + glifo). */}
+      <CommandStatusLine entityId={entity.entity_id} pending={pending} localError={error} />
 
       {/* ── Sezione informativa, per tutti ── */}
       <AttributesCard entity={entity} />
@@ -360,15 +383,16 @@ export function GenericDetail({ entity }: { entity: HassEntity }) {
 
 // ── Primitive locali ─────────────────────────────────────────────────────────
 
-function ToggleRow({ label, checked, disabled, onToggle }: { label: string; checked: boolean; disabled?: boolean; onToggle: () => void }) {
+function ToggleRow({ label, checked, disabled, onToggle, color = 'var(--ok-green)' }: { label: string; checked: boolean; disabled?: boolean; onToggle: () => void; color?: string }) {
   const controlId = useId()
   const statusId = useId()
   return (
     <div className="flex items-center justify-between rounded-[14px] bg-[var(--fill-subtle)] px-4 py-3">
-      <label htmlFor={controlId} id={statusId} className="text-sm font-semibold text-[var(--ink)]">{label}</label>
+      <label htmlFor={controlId} id={statusId} className="text-[15px] font-semibold text-[var(--ink)]">{label}</label>
       <button
         id={controlId}
         type="button"
+        style={{ '--toggle-color': color } as CSSProperties}
         className={cn(
           'lg-toggle min-h-11 min-w-14 border-0 p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action-blue)]',
           checked && 'on',
@@ -504,6 +528,7 @@ function LockControl({
   setOptimistic: (id: string, state: string) => void
   disabled?: boolean
 }) {
+  const guest = useGuestMode()
   const locked = entity.state === 'locked'
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -543,6 +568,17 @@ function LockControl({
     timer.current = null
     setHolding(false)
   }
+
+  if (guest) return <GuestSensitiveButton
+    label={locked ? 'Sblocca serratura' : 'Blocca serratura'} disabled={disabled}
+    onAction={() => {
+      const current = useEntityStore.getState().entities[entity.entity_id]
+      if (!current || !['locked', 'unlocked'].includes(current.state)) return
+      const unlocking = current.state === 'locked'
+      act(() => call(unlocking ? 'unlock' : 'lock'),
+        () => { haptic(); setOptimistic(entity.entity_id, unlocking ? 'unlocking' : 'locking') },
+        () => setOptimistic(entity.entity_id, current.state))
+    }} />
 
   return (
     <button

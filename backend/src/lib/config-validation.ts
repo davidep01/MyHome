@@ -308,7 +308,11 @@ export function validateConfigPatch(input: unknown): Result {
   }
   if (input.home !== undefined) {
     if (!isRecord(input.home) || !Array.isArray(input.home.widgets) || input.home.widgets.length > 100) return { ok: false, error: 'Home widget non valida' }
-    value.home = normalizeHomeConfig(input.home as unknown as AppConfig['home'])
+    // `home.homeView` si scrive solo da PUT /api/layout/home (CAS + permessi) o dal restore:
+    // qui viene sempre scartata, così PUT /api/config non può toccarla.
+    const homeWithoutView = { ...input.home }
+    delete homeWithoutView.homeView
+    value.home = normalizeHomeConfig(homeWithoutView as unknown as AppConfig['home'])
   }
   if (input.dashboardLayout !== undefined) {
     const parsed = parseDashboardLayout(input.dashboardLayout)
@@ -316,8 +320,12 @@ export function validateConfigPatch(input: unknown): Result {
     value.dashboardLayout = parsed
   }
   if (input.kiosk !== undefined) {
-    if (!isRecord(input.kiosk) || !onlyKeys(input.kiosk, ['wakeEntityId', 'homeMode', 'perfProfile', 'screensaver'])) return { ok: false, error: 'Configurazione kiosk non valida' }
+    if (!isRecord(input.kiosk) || !onlyKeys(input.kiosk, ['wakeEntityId', 'guestModeEntityId', 'homeMode', 'perfProfile', 'screensaver'])) return { ok: false, error: 'Configurazione kiosk non valida' }
     if (input.kiosk.wakeEntityId !== undefined && !isEntityId(input.kiosk.wakeEntityId)) return { ok: false, error: 'Sensore presenza kiosk non valido' }
+    if (input.kiosk.guestModeEntityId !== undefined
+      && !(isEntityId(input.kiosk.guestModeEntityId) && input.kiosk.guestModeEntityId.startsWith('input_boolean.'))) {
+      return { ok: false, error: 'Entità modalità ospiti non valida (serve un input_boolean)' }
+    }
     if (input.kiosk.homeMode !== undefined && input.kiosk.homeMode !== 'composer' && input.kiosk.homeMode !== 'grid') return { ok: false, error: 'Modalità kiosk non valida' }
     if (input.kiosk.perfProfile !== undefined && !['quality', 'balanced', 'saver'].includes(String(input.kiosk.perfProfile))) return { ok: false, error: 'Profilo prestazioni non valido' }
     let screensaver: NonNullable<AppConfig['kiosk']>['screensaver'] | undefined
@@ -348,6 +356,7 @@ export function validateConfigPatch(input: unknown): Result {
     }
     value.kiosk = {
       ...(isEntityId(input.kiosk.wakeEntityId) ? { wakeEntityId: input.kiosk.wakeEntityId } : {}),
+      ...(isEntityId(input.kiosk.guestModeEntityId) ? { guestModeEntityId: input.kiosk.guestModeEntityId } : {}),
       ...(input.kiosk.homeMode === 'composer' || input.kiosk.homeMode === 'grid' ? { homeMode: input.kiosk.homeMode } : {}),
       ...(input.kiosk.perfProfile === 'quality' || input.kiosk.perfProfile === 'balanced' || input.kiosk.perfProfile === 'saver' ? { perfProfile: input.kiosk.perfProfile } : {}),
       ...(screensaver ? { screensaver } : {}),

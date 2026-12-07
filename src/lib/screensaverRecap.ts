@@ -1,6 +1,8 @@
 import { temperatureValue } from './climateState'
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket'
 import type { AIContextEntity } from '../api/ai'
+import type { DeviceOverride } from '../api/backend'
+import { countsAsLightFor } from './domainTypes'
 import { dateKeyForLocalDate, isWasteCollectionSensor, wastePickups } from './wasteCollection'
 
 export interface ScreensaverRecapInput {
@@ -228,6 +230,7 @@ export function buildScreensaverRecapInput(
   now = new Date(),
   recentChanges: ScreensaverRecentChange[] = [],
   selectedEntityIds?: readonly string[],
+  deviceOverrides?: Record<string, DeviceOverride>,
 ): ScreensaverRecapInput {
   const scopedEntities = filterScreensaverRecapEntities(entities, selectedEntityIds)
   const all = Object.values(scopedEntities)
@@ -238,7 +241,7 @@ export function buildScreensaverRecapInput(
   }
 
   const todayKey = dateKeyForLocalDate(now)
-  const lightsOn = all.filter((entity) => entity.entity_id.startsWith('light.') && entity.state === 'on')
+  const lightsOn = all.filter((entity) => countsAsLightFor(entity.entity_id, deviceOverrides) && entity.state === 'on')
   const climateActive = all.filter((entity) => entity.entity_id.startsWith('climate.') && entity.state !== 'off' && entity.state !== 'unavailable')
   const mediaPlaying = all.filter((entity) => entity.entity_id.startsWith('media_player.') && entity.state === 'playing')
   const unavailable = all.filter((entity) => entity.state === 'unavailable' && entity.attributes?.entity_category !== 'diagnostic')

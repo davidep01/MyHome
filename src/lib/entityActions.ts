@@ -1,16 +1,23 @@
 import { useEntityStore } from '../store/entities'
 import { noteCardUsage } from './cardUsage'
 const pending = new Set<string>()
+/** Secondo comando sulla stessa entità mentre il primo è in volo (es. doppio tocco). Stesso messaggio di prima. */
+export class CommandBusyError extends Error {
+  constructor() { super('Comando già in esecuzione'); this.name = 'CommandBusyError' }
+}
+export function isCommandBusy(error: unknown): boolean { return error instanceof CommandBusyError }
 export function entityActionPending(entityId: string): boolean { return pending.has(entityId) }
 
 /** Shared guard across every surface, with rollback only while our optimistic state is current. */
 export async function performEntityAction(
   entityId: string, start: () => void, task: () => Promise<unknown>, rollback?: () => void,
 ): Promise<void> {
-  if (pending.has(entityId)) throw new Error('Comando già in esecuzione')
+  if (pending.has(entityId)) throw new CommandBusyError()
   const state = useEntityStore.getState()
   const entity = state.entities[entityId]
-  if (!state.connected || !entity || ['unknown', 'unavailable'].includes(entity.state)) throw new Error('Dispositivo non disponibile')
+  // Scene e pulsanti non hanno stato: `unknown` = mai usati, non «non disponibili».
+  const stateless = /^(scene|button|input_button)\./.test(entityId)
+  if (!state.connected || !entity || entity.state === 'unavailable' || (entity.state === 'unknown' && !stateless)) throw new Error('Dispositivo non disponibile')
   if (entityId.startsWith('lock.') && ['locking', 'unlocking'].includes(entity.state)) throw new Error('Serratura in movimento')
   pending.add(entityId)
   // Ogni comando reale su un dispositivo insegna alla home cosa usi davvero.

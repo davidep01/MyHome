@@ -149,9 +149,10 @@ export function NotificationBell({
               exit={{ scale: 0 }}
               transition={framerSpring}
               className={cn(
-                'absolute flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white',
-                variant === 'statusBar' ? 'right-1 top-1' : '-right-1 -top-1',
-                hasCritical ? 'bg-red-500' : 'bg-orange-500',
+                // ≥12px e bianco su rosso/arancio scuri (≥4.5:1): leggibile da lontano sul tablet.
+                'absolute flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[12px] font-semibold leading-none tabular-nums text-white',
+                variant === 'statusBar' ? 'right-0.5 top-0.5' : '-right-1.5 -top-1.5',
+                hasCritical ? 'bg-red-600' : 'bg-orange-700',
               )}
             >
               {badgeCount}

@@ -4,7 +4,15 @@ import { useAreaIndex } from '../../hooks/useAreaIndex'
 import { useScenes } from '../../hooks/useScenes'
 import { useMemo, useState } from 'react'
 import { StatusHeader } from './layers/StatusHeader'
-import { NowSection } from './layers/NowSection'
+import { FavoritesSections } from './FavoritesSections'
+import { FavoritesEditor } from './FavoritesEditor'
+import { AdessoBand } from './AdessoBand'
+import { CategoryBar } from './categories/CategoryBar'
+import { CategoryView } from './categories/CategoryView'
+import { buildCategories, type CategoryId } from '../../lib/homeView/categories'
+import { useHomeViewConfig } from '../homeview/useHomeViewConfig'
+import { useGuestMode } from '../../hooks/useGuestMode'
+import { isPersonalEntity } from '../../lib/guestMode'
 import { RoomsRow, type RoomTarget } from './layers/RoomsRow'
 import { EntitySheet } from './layers/EntitySheet'
 import { TimelineSheet } from './layers/TimelineSheet'
@@ -36,13 +44,17 @@ import { isDashboardCardEntity } from '../../lib/entityVisibility'
  *   2. Monitoraggio — prima fila stabile di tre camere.
  *   3. Adesso — card scelte per rilevanza dal composer (o Momenti se quiete).
  *   4. Stanze — seleziona una dashboard kiosk dedicata, non un popup.
- * La griglia manuale resta raggiungibile con localStorage['myhome.home']='grid'.
  */
 export function LayeredHome() {
   const { data: layout } = useTabletLayout('home')
+  const homeView = useHomeViewConfig(layout)
+  const guest = useGuestMode()
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [categoryId, setCategoryId] = useState<CategoryId | null>(null)
   const { areaIdOf } = useAreaIndex(layout?.deviceOverrides)
   const curationExcluded = useDashboardEntityCuration()
   const composed = useComposedHome({
+    favorites: homeView?.favorites ?? [],
     hiddenEntities: layout?.hiddenEntities,
     deviceOverrides: layout?.deviceOverrides,
     excludedEntities: curationExcluded,
@@ -55,6 +67,14 @@ export function LayeredHome() {
     hiddenEntities: layout?.hiddenEntities,
     overrides: layout?.deviceOverrides,
   })
+  const visibleEntities = useMemo(() => Object.fromEntries(Object.entries(entities).filter(([id, entity]) => !layout?.hiddenEntities?.includes(id) && (!guest || !isPersonalEntity(entity)))), [entities, guest, layout?.hiddenEntities])
+  const categories = buildCategories(visibleEntities, layout?.deviceOverrides).filter((c) => !guest || c.id !== 'cameras')
+  const category = categories.find((c) => c.id === categoryId)
+  const groups = guest ? layout?.groups.filter((group) => group.entityIds.every((id) => !isPersonalEntity(entities[id] ?? id))) : layout?.groups
+  const favorites = (homeView?.favorites ?? []).filter(({ id }) => id.startsWith('group:')
+    ? groups?.some((group) => `group:${group.id}` === id)
+    : !layout?.hiddenEntities?.includes(id) && !curationExcluded.has(id) && isDashboardCardEntity(id, layout?.deviceOverrides)
+      && layout?.deviceOverrides[id]?.hero !== 'never' && (!guest || !isPersonalEntity(entities[id] ?? id)))
   const [alertSheet, setAlertSheet] = useState<RoomTarget | null>(null)
   const [activeRoomKey, setActiveRoomKey] = useState<string | null>(null)
   const [timelineOpen, setTimelineOpen] = useState(false)
@@ -83,6 +103,7 @@ export function LayeredHome() {
   }
 
   const openRoom = (room: RoomTarget) => {
+    setCategoryId(null)
     setActiveRoomKey(room.key)
     setSpacesOpen(false)
   }
@@ -122,38 +143,35 @@ export function LayeredHome() {
         }}
       >
         <StatusHeader
-          userName={layout?.userName}
+          userName={guest ? undefined : layout?.userName}
           contextTitle={activeRoom?.title}
           alerts={composed.alerts}
           onAlertTap={openAlert}
           onAlertAction={runAlertAction}
-          onClockTap={() => setTimelineOpen(true)}
-          cameraRowVisible={cameraRowVisible}
-          onCameraRowToggle={() => {
+          onClockTap={guest ? undefined : () => setTimelineOpen(true)}
+          cameraRowVisible={!guest && cameraRowVisible}
+          onCameraRowToggle={guest ? undefined : () => {
             if (!cameraRowVisible) setActiveRoomKey(null)
             toggleCameraRow()
           }}
         />
 
         <div className="min-h-0 overflow-hidden">
-          {activeRoom ? (
+          {category ? <CategoryView category={category} overrides={layout?.deviceOverrides} onClose={() => setCategoryId(null)} /> : activeRoom ? (
             <RoomDashboard
               room={activeRoom}
               overrides={layout?.deviceOverrides}
-              cameraStreamsEnabled={cameraRowVisible}
+              cameraStreamsEnabled={!guest && cameraRowVisible}
             />
           ) : (
-            <div className={cn(
-              'grid h-full min-h-0 overflow-hidden',
-              cameraRowVisible && nothingConfigured ? 'grid-rows-[auto_clamp(111px,17.25vh,162px)_minmax(0,1fr)] gap-3.5'
-                : cameraRowVisible ? 'grid-rows-[clamp(111px,17.25vh,162px)_minmax(0,1fr)] gap-3.5'
-                  : nothingConfigured ? 'grid-rows-[auto_minmax(0,1fr)] gap-3.5' : 'grid-rows-1',
-            )}>
+            <div className="hv-home-content">
+              <div className="hv-home-toolbar"><h1 className="hv-home-heading">Casa</h1>{!guest && <button className="hv-home-button" onClick={() => setEditorOpen(true)}>Modifica preferiti</button>}</div>
+              <CategoryBar categories={categories} onSelect={(c) => setCategoryId(c.id)} />
               {nothingConfigured && <EmptyHomeHint />}
-              {cameraRowVisible && <CameraMonitoringRow entityIds={cameraIds} overrides={layout?.deviceOverrides} compact />}
-              <div className="min-h-0 overflow-hidden">
-                {composed.quiet ? <QuietSection /> : <NowSection hero={composed.hero} overrides={layout?.deviceOverrides} />}
-              </div>
+              {!guest && cameraRowVisible && <CameraMonitoringRow entityIds={cameraIds} overrides={layout?.deviceOverrides} compact />}
+              <AdessoBand composed={composed} overrides={layout?.deviceOverrides} hidden={layout?.hiddenEntities} />
+              {favorites.length ? <FavoritesSections favorites={favorites} sectionOrder={homeView?.sectionOrder} overrides={layout?.deviceOverrides} groups={groups} />
+                : <div><p className="hv-home-empty">Nessun preferito. Scegli i dispositivi con «Modifica preferiti».</p><QuietSection /></div>}
             </div>
           )}
         </div>
@@ -164,7 +182,7 @@ export function LayeredHome() {
           onOpen={openRoom}
           onZoomOut={() => setSpacesOpen(true)}
           activeRoomKey={activeRoom?.key}
-          onHome={() => setActiveRoomKey(null)}
+          onHome={() => { setActiveRoomKey(null); setCategoryId(null) }}
         />
 
         {/* Zoom-out: il tap su una stanza chiude il catalogo e apre la relativa
@@ -177,10 +195,9 @@ export function LayeredHome() {
           onOpenRoom={openRoom}
         />
         <EntitySheet target={alertSheet} overrides={layout?.deviceOverrides} onClose={() => setAlertSheet(null)} />
-        <TimelineSheet open={timelineOpen} onClose={() => setTimelineOpen(false)} />
+        {!guest && <TimelineSheet open={timelineOpen} onClose={() => setTimelineOpen(false)} />}
+        {!guest && <FavoritesEditor open={editorOpen} onClose={() => setEditorOpen(false)} />}
 
-        {/* Strato 4: lo screensaver ambient è montato dal KioskShell così copre
-            sia il composer sia la griglia manuale. */}
       </div>
     </div>
   )

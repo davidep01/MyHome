@@ -1,6 +1,9 @@
-import { performEntityAction } from '../../lib/entityActions'
+import { isCommandBusy, performEntityAction } from '../../lib/entityActions'
+import { CommandStatusLine } from '../widgets/CommandStatusLine'
 import { lightCanDim } from '../../lib/cardCapabilities'
 import { useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { widgetTones } from '../widgets/utils/getRingColorScale'
 import { Lightbulb } from 'lucide-react'
 import type { HassEntity } from 'home-assistant-js-websocket'
 import { DragSlider } from '../glass/DragSlider'
@@ -9,6 +12,8 @@ import { useEntityStore } from '../../store/entities'
 import { useActionFeedback } from '../../hooks/useActionFeedback'
 import { numericState } from '../widgets/utils/formatWidgetValue'
 import { cn } from '../../lib/utils'
+
+const LIGHT_COLOR = widgetTones.light.color
 
 const PRESETS = [
   { label: 'Relax', pct: 25 },
@@ -45,9 +50,11 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
     setPending(true)
     setError(null)
     void performEntityAction(entityId, optimistic, task, rollback)
-      .catch(() => {
+      .catch((err: unknown) => {
+        // Secondo comando mentre il primo è in volo: non è un errore.
+        if (isCommandBusy(err)) return
         actionFailed()
-        setError('Comando luce non eseguito. Riprova.')
+        setError(err instanceof Error && err.message ? err.message : 'Comando non riuscito')
       })
       .finally(() => {
         busyRef.current = false
@@ -89,11 +96,14 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
       {/* Big toggle row */}
       <div className="flex items-center justify-between rounded-[11px] px-4 py-3" style={{ background: 'var(--fill-subtle)' }}>
         <div className="flex items-center gap-3">
-          <div className={cn('flex h-10 w-10 items-center justify-center rounded-full transition-all', isOn ? 'bg-yellow-500/20' : 'bg-[var(--fill-subtle)]')}>
-            <Lightbulb size={22} className={isOn ? 'text-yellow-500' : 'text-[var(--ink-tertiary)]'} aria-hidden="true" />
+          <div
+            className="flex h-10 w-10 items-center justify-center rounded-full"
+            style={isOn ? { background: `color-mix(in srgb, ${LIGHT_COLOR} 22%, transparent)`, color: LIGHT_COLOR } : { background: 'var(--fill-subtle)', color: 'var(--ink-tertiary)' }}
+          >
+            <Lightbulb size={22} aria-hidden="true" />
           </div>
           <div>
-            <p className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>{isOn ? 'Accesa' : 'Spenta'}</p>
+            <p className="text-[15px] font-semibold" style={{ color: 'var(--ink)' }}>{isOn ? 'Accesa' : 'Spenta'}</p>
             {isOn && measuredBrightness !== undefined && <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>{brightness}%</p>}
           </div>
         </div>
@@ -103,8 +113,10 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
           aria-label="Luce"
           aria-checked={isOn}
           disabled={unavailable || pending}
+          // Un solo colore per categoria (K11): la luce accesa è ambra come nella tessera.
+          style={{ '--toggle-color': LIGHT_COLOR } as CSSProperties}
           className={cn(
-            'lg-toggle min-h-11 min-w-14 border-0 p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066cc] disabled:cursor-not-allowed disabled:opacity-40',
+            'lg-toggle min-h-11 min-w-14 border-0 p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action-blue)] disabled:cursor-not-allowed disabled:opacity-40',
             isOn && 'on',
           )}
           onClick={toggle}
@@ -115,7 +127,7 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
 
       {/* Brightness slider */}
       {dimmable && <div className="rounded-[11px] p-4" style={{ background: 'var(--fill-subtle)' }}>
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--ink-tertiary)' }}>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: 'var(--ink-tertiary)' }}>
           Luminosità — {brightness}%
         </p>
         <DragSlider
@@ -131,7 +143,7 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
 
       {/* Presets */}
       {dimmable && <div className="rounded-[11px] p-4" style={{ background: 'var(--fill-subtle)' }}>
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--ink-tertiary)' }}>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: 'var(--ink-tertiary)' }}>
           Preset
         </p>
         <div className="grid grid-cols-4 gap-2">
@@ -142,9 +154,9 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
               onClick={() => commit(p.pct)}
               disabled={unavailable || pending}
               aria-pressed={brightness === p.pct}
-              className="min-h-11 rounded-[8px] py-2.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066cc] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="min-h-11 rounded-[8px] py-2.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action-blue)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
               style={brightness === p.pct
-                ? { background: 'rgba(234,179,8,0.16)', color: '#7a5b08' }
+                ? { background: `color-mix(in srgb, ${LIGHT_COLOR} 18%, transparent)`, color: 'var(--ink)' }
                 : { background: 'var(--fill-subtle)', color: 'var(--ink-secondary)' }}
             >
               {p.label}
@@ -153,11 +165,8 @@ export function LightDetail({ entity }: { entity: HassEntity }) {
         </div>
       </div>}
 
-      {error && (
-        <p role="alert" className="rounded-[11px] bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-700">
-          {error}
-        </p>
-      )}
+      {/* Esito del comando: Invio… → Ricevuto… → Eseguito | errore (testo + glifo). */}
+      <CommandStatusLine entityId={entity.entity_id} pending={pending} localError={error} />
     </div>
   )
 }

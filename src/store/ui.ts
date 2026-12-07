@@ -47,7 +47,7 @@ interface UIStore {
 }
 
 export const useUIStore = create<UIStore>((set) => ({
-  activeView: viewFromPath(window.location.pathname),
+  activeView: viewFromPath(typeof window === 'undefined' ? '/' : window.location.pathname),
   selectedEntityId: null,
   fullscreenCameraId: null,
   doorbellCameraId: null,

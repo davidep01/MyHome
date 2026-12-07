@@ -75,7 +75,7 @@ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
 | Ruolo | Size | Weight | Letter-spacing | Uso |
 |---|---|---|---|---|
 | Titolo pagina | 28–32px | 600 | −0.374px | H1 di ogni vista |
-| Intestazione sezione | 16px | 600 | −0.224px | Label SectionBand |
+| Intestazione sezione | 16px | 600 | −0.224px | Label di sezione |
 | Body card | 17px | 400 | −0.374px | Testo principale card |
 | Label widget | 14px | 400 | −0.224px | Nomi dispositivi |
 | Micro / badge | 11–12px | 500 | 0 | Chip, badge, counter |
@@ -100,7 +100,7 @@ Griglia a 8px. Le card usano padding interno `16–24px`.
 | `md` | 16px |
 | `lg` | 24px |
 | `xl` | 32px |
-| `section-gap` | 20px (gap verticale tra SectionBand) |
+| `section-gap` | 20px (gap verticale tra sezioni) |
 
 ---
 
@@ -126,6 +126,9 @@ L'elevazione viene dal cambiamento di superficie (glass su parchment) e dal `bac
 | Frosted glass | `rgba(255,255,255,0.72)` + `blur(20px)` + hairline `rgba(0,0,0,0.08)` | Tutte le card |
 | Product shadow | `rgba(0,0,0,0.22) 3px 5px 30px` | Solo immagini prodotto/video su superficie |
 | Glow | `rgba(accent, 0.20–0.35)` spread `24px` | Card clima attive (caldo/freddo) |
+| Fuoco tvOS | scala 1,06 + bordo accento + ombra | **Solo** card/bottoni a fuoco nell'app Apple TV |
+
+**Deroga Apple TV (2026-12-05).** Su tvOS il fuoco *è* l'elevazione (HIG → Focus and selection): l'elemento a fuoco si solleva con ombra, gli altri restano piatti. Fuori dal fuoco vale "nessuna ombra". Tipografia tvOS dagli stili di sistema (HIG → Typography: Title1 76, Title2 57, Headline 38, Body 29, Caption 23 pt), margini sicuri 60 pt sopra/sotto e 80 pt ai lati (HIG → Layout), stessi token generati da `src/index.css`. Dettagli: [docs/tvos/README.md](tvos/README.md).
 
 ---
 
@@ -173,16 +176,16 @@ Otto sottosezioni (`?section=`): Adesso · Cosa ho osservato · Abitudini · Man
 
 ## Struttura Home
 
+Il kiosk è una shell **HomeView** (2026-12-07, ADR `docs/HOMEVIEW_ADR_2026-12-07.md`):
+
 ```
-1. HomeHeader        — saluto ora del giorno, nome utente, meteo 4-day
-2. SceneRow          — 6 scene circolari colorate con label sotto
-3. SectionBand       — "Persone" (2×1)
-4. AutoHome          — sezioni bento per dominio, auto-scoperte da HA live
-                       (con "Mostra tutti N" se > 8 card)
+HomeViewShell
+├─ FaceCarousel   — quadranti sfogliabili (schermata principale)
+├─ Casa           — LayeredHome: stato, Adesso, stanze, categorie
+└─ ControlCenter  — notifiche, «Spegni tutte le luci», scene, suggerimenti, schermo, aspetto
 ```
 
-La home si **auto-configura** dal flusso WebSocket di HA. Zero setup manuale.  
-Se ci sono **Aree** definite in HA → la vista "Aree" genera una plancia per stanza (Piscina, Locale Termico, …).
+La home si **auto-configura** dal flusso di HA. Con i **preferiti** l'ordine è dell'utente e non si sposta mai; senza, vale il composer (uso appreso + attività). Se ci sono **Aree** in HA, la vista Stanze genera una plancia per stanza.
 
 **Card che si palesano (kiosk, 2026-10-09).** Oltre ai dispositivi scelti nel wizard, la bento mostra per il tempo necessario quelli che *stanno facendo qualcosa*: un dispositivo comandabile o un'apertura che si accende o cambia stato compare subito (stesso aspetto delle altre card, nessun badge), resta finché è acceso e per 10 minuti dopo l'ultimo cambio, poi esce. Mai sensori, movimento o videocamere. Il kiosk non mostra barre di scorrimento: lo scorrimento è solo col dito.
 
@@ -190,7 +193,7 @@ Se ci sono **Aree** definite in HA → la vista "Aree" genera una plancia per st
 
 ## Bento Grid
 
-`SectionBand` usa CSS Grid con:
+Le card entità auto-scoperte usano CSS Grid con:
 
 ```css
 grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -322,13 +325,9 @@ Bottom:     pill "Riconoscimento volto" (placeholder) + Ignora / Visto
 - Auto-dismiss: **60 secondi** se il sensore rimane attivo.
 - Pulsante 🎤 talk-back se la camera supporta WebRTC + audio.
 
-### Night mode (tablet Android)
+### Notte (stato: non implementata)
 
-- Guidato da `AmbientLightSensor` del dispositivo.
-- Soglia: lux < 10 → notte, lux > 25 → giorno (isteresi per evitare flickering).
-- Fallback: orologio (21:00–07:00 = notte).
-- Implementazione: scrim `rgba(8,6,20,0.34)` + `mix-blend-mode: multiply`.  
-  Non inverte i colori, abbassa semplicemente la luminosità percepita.
+La notte automatica si applica ai quadranti in `far` e `dim` con isteresi del sensore (entra sotto 10 lux, esce sopra 25 lux). `data-render-mode="night"` usa token rossi su tela nera. Vetro, foto e videocamere dei quadranti vengono sospesi in questa modalità. La Casa segue il tema selezionato.
 
 ---
 
@@ -401,13 +400,14 @@ Tutte le azioni verso HA usano **stato ottimistico**: UI aggiornata istantaneame
 |---|---|
 | `src/design/tokens.ts` | Tutti i token colore, raggio, spring |
 | `src/index.css` | Canvas, glass utilities, tipografia base |
-| `src/components/home/SectionBand.tsx` | Bento grid (row unit 112px, dense flow) |
+| `src/components/homeview/HomeViewShell.tsx` | Shell kiosk: quadranti, app Casa, Centro di controllo |
 | `src/components/widgets/WidgetGrid.tsx` | Spans per tipo di entità |
+| `src/lib/homeView/*` | Preferiti (`FAVORITE_SPAN`), quadranti (`faceLayout`), Adesso, categorie |
 | `src/components/widgets/CameraStream.tsx` | WebRTC adattivo + MJPEG fallback + talk-back |
 | `src/components/contextual/ClimateDetail.tsx` | Pannello clima (dial + MODE + FAN) |
 | `src/components/system/ConnectionOverlay.tsx` | HA-down fullscreen |
 | `src/components/system/DoorbellAlert.tsx` | Campanello fullscreen |
-| `src/hooks/useAmbientNightMode.ts` | Light sensor + clock fallback |
+| `src/lib/kioskPresence.ts` | Macchina di presenza `near/far/dim/off` |
 | `src/hooks/useDiscoveredEntities.ts` | Auto-discovery live da HA |
 | `src/hooks/useAreas.ts` | Planche per area (registry HA) |
 | `src/config/doorbell.ts` | Config campanello → camera |
@@ -473,10 +473,10 @@ La home kiosk **si compone da sola**: nessuna tile da disporre. Quattro strati:
 | Strato | Componente | Contenuto | Regole |
 |---|---|---|---|
 | 1 · Stato | `StatusHeader` | ora 56px/300 tabular + saluto, presenza, meteo chip, punto connessione, **chip-anomalia** | sempre presente; chip: danger `#dc2626`/bg red-12, warn `#c2410c`/bg orange-12, info ink-55/bg black-6; azione proposta = bottone bianco inline (il tap è la conferma) |
-| 2 · Adesso | `NowSection` | 3–6 card scelte dal composer (`src/lib/composer.ts`) | griglia 2/3 col, righe 170px, prima card prioritaria = col-span-2 taglia L; ingressi `.card-enter` stagger 35ms; MAI FLIP su elementi col blur |
-| 2b · Quiete | `QuietSection` | meteo esteso (2 col) + EnergyCard (se sensori) + Momenti/SceneRow | compare solo a hero vuoto |
+| 2 · Adesso | `NowSection` (con i preferiti: solo attività e card palesate) | 3–6 card scelte dal composer (`src/lib/composer.ts`) | griglia 2/3 col, righe 170px, prima card prioritaria = col-span-2 taglia L; ingressi `.card-enter` stagger 35ms; MAI FLIP su elementi col blur |
+| 2b · Quiete | `QuietSection` | meteo esteso (2 col) + `layers/EnergyCard` (se sensori) + Momenti/SceneRow | compare solo a hero vuoto |
 | 3 · Stanze | `RoomsRow` + `EntitySheet` | chip pill 48px dalle aree HA, badge = attivi; sheet centrato con griglia card 150px, cap 24 + "Mostra tutte" | fallback senza registry: una chip "Tutti i dispositivi" |
-| 4 · Ambient | `AmbientLayer` | idle 180s → superficie `#070709`, orologio 112px/300 tracking −2%, data, meteo; drift ±10px/90s transform-only | esce con tocco / presence-wake / mai sopra un danger; drift spento in reduced-motion e perf-lite |
+| 4 · Presenza | `useKioskPresence` (`src/lib/kioskPresence.ts`) | `near` (vicino, densità piena) · `far` (dopo 45 s senza tocchi: densità lontana) · `dim` (dopo 180 s, nessuna presenza HA: ≤ 1 aggiornamento/min, solo istantanee, `kiosk-burnin-shift`) · `off` (schermo spento) | fuori da `near` il primo tocco sveglia soltanto (`WakeShield`); allerte e campanello forzano `near`; dopo 120 s si torna al quadrante iniziale; tempi da `screensaver`/`kioskPresence` |
 
 **Composer**: priorità 0 sicurezza (triggered, serratura aperta di notte, smoke/water) → 1 media playing → 2 clima con `hvac_action` attiva → 3 robot/cover in movimento → 4 luci accese aggregate per area (gruppo sintetico). Isteresi: dwell 45s, max 1 swap/30s, P0 bypassa; tie-break per `entity_id` (composizione identica su ogni schermo). Spiegabilità: `reason` su ogni slot (title).
 
@@ -601,3 +601,43 @@ La proiezione stretta conserva l'ordine di lettura canonico, anche quando le car
 ### Toggle — 6 ottobre 2026
 
 Unica geometria per card, gruppi e dettagli: pista ovale 56×32px dentro il pulsante 56×44px; cursore 26px con inset 3px e corsa derivata 24px. Margini uguali sopra/sotto e ai due estremi. La pista è lo pseudo-elemento del pulsante; l'area touch non ne modifica la proporzione. Dimensioni e colore funzionale del cursore usano token condivisi; Light/Dark mantengono la stessa forma.
+
+## HomeView, tessera stile Casa e stati (2026-12-07)
+
+Fonti: `docs/HOMEVIEW_ADR_2026-12-07.md`, `docs/COMPONENT_INVENTORY.md`, token in `src/index.css` (blocco «Tessera stile Casa · CONTRATTO DEI TOKEN»). Questa sezione **prevale** sull'anatomia 2026-06-13 dove diverge (niente switch iOS nelle tessere).
+
+### Anatomia
+- **Zona icona = comando**: `WidgetCardIconButton`, bersaglio ≥ 44 px, `aria-pressed` per i toggle. **Zona testo = dettaglio**: apre il pannello contestuale. Niente switch iOS nelle tessere (i toggle 56×32 restano nei pannelli e nei fogli).
+- **Spenta** = vetro grigio neutro (`--tile-off-bg`). **Accesa** = superficie piena chiara, **anche in dark** (`--tile-on-bg`, strato `.widget-card-fill`: off→on anima solo `opacity`, mai il `backdrop-filter`). Dentro la tessera accesa inchiostro e colori funzionali passano alla tavolozza chiara.
+- **Un colore per categoria**, assegnato sulla shell come `--tile-accent` e uguale su ogni superficie (tessera, quadrante, TV). Il significato non è mai solo nel colore: stato scritto + glifo.
+- **Cancello a impulso** (`interaction: 'momentary-hold'`): pressione prolungata che manda un impulso, mai toggle.
+
+### Token `--tile-*` (da `src/index.css`)
+| Token | Light | Dark | Uso |
+|---|---|---|---|
+| `--tile-off-bg` | `rgba(120,120,128,.16)` | `var(--widget-base)` = `rgba(35,38,45,.86)` | fondo spenta |
+| `--tile-off-solid` | `#e1e1e4` | `var(--surface-elevated)` = `#2c2c2e` | fondo spenta in `perf-lite`/senza trasparenza |
+| `--tile-on-bg` | `rgba(255,255,255,.97)` | `#f2f2f7` | fondo accesa |
+| `--tile-primary` | `#1d1d1f` | `#f5f5f7` | testo principale, spenta |
+| `--tile-secondary` | `#535b68` | `#c0c7d2` | testo secondario, spenta |
+| `--tile-tertiary` / `--tile-icon-off` | `#5a616c` | `#b3bbc8` | terziario e glifo spenta |
+| `--tile-on-primary` | `#1d1d1f` | `#1d1d1f` | testo su accesa |
+| `--tile-on-secondary` | `#535b68` | `#4f5560` | secondario su accesa |
+| `--tile-on-tertiary` | `#646b76` | `#5a616c` | terziario su accesa |
+| `--tile-accent` | colore della categoria (assegnato sulla shell) | idem | icona, anello, riempimento |
+
+`src/styles/hv-tile-modes.css` ridefinisce i gruppi per Trasparente, Tinta e Notte. Le cinque tinte sono blu, grafite, salvia, sabbia e lavanda. Il generatore tvOS legge la stessa palette per Trasparente e Tinta.
+
+### Scala tipografica (specchio in `src/design/typography.ts`, `cardTypeScale`)
+Per **taglia** (`data-widget-size`): XS/S valore 17/22, nome 15/20, stato 14/20 · M valore 20/28 · L/XL valore 24/34, nome 17/24, stato 15/22. Per **altezza reale** (container query): tessera ≤ 84 px scende a valore 17/22; una S ≥ 150 px sale a 20/28. Minimo assoluto 12 px sul kiosk (`CARD_LABEL_MIN_PX`). Pesi 300/400/600.
+
+### Stati
+- **Comando** (`src/lib/commandState.ts`, `src/store/commands.ts`, hook `useCommandState`): `idle · sent · confirmed · failed`. `confirmed` resta 1,5 s, `failed` 6 s; senza conferma entro 10 s il messaggio è «Nessuna risposta dal dispositivo». Le richieste identiche in volo sono deduplicate; dopo riconnessione o risveglio lo stato si riallinea a HA. L'ottimismo resta (aggiornamento immediato, rollback se HA fallisce).
+- **Disponibilità** (`src/lib/cardAvailability.ts`): «Non raggiungibile da 12 min / 3 h / 2 giorni» (il problema è il dispositivo), «Stato sconosciuto» (HA non ha lo stato). Esclusi i domini senza stato: `button`, `input_button`, `scene`. «Aggiornato alle hh:mm» compare solo a connessione caduta.
+- **Camere** (`src/lib/cameraFeed.ts`): stati `connecting · live · snapshot · lost · paused`; badge «In diretta» solo dopo un avanzamento verificato del flusso, altrimenti «Istantanea hh:mm»; «Connessione…», «Segnale perso», «In pausa». Un flusso perso non contagia le altre camere. Budget di flussi live in griglia: **tablet 2, TV 3** (+1 a schermo intero), da misurare su hardware. Ring solo-WebRTC: mai live in griglia, sulla TV solo istantanee. Il backend coalizza gli snapshot (cache 10 s, header `X-Snapshot-At`); un MJPEG con frame fermi non è «live».
+
+### «In riproduzione» (`src/lib/nowPlaying.ts`, `artworkLoader.ts`)
+Copertina, titolo, episodio o canale/programma, riga «stanza · dispositivo», scelta del player, avanzamento, controlli supportati dal player. La copertina vecchia sparisce subito al cambio di contenuto e le risposte tardive vengono scartate. Immagini a colori pieni ammesse solo per le copertine media.
+
+### Home Apple TV (`apps/tvos/MyHomeTV/Views/HomeView.swift`, dettagli in `docs/tvos/README.md`)
+Prima schermata a tre sezioni: **Telecamere** (video vero, muto, entro il budget, con badge di stato; il resto istantanee), **In riproduzione**, **In casa** (avvisi, aperture, luci accese, scena); sotto, dispositivi e stanze. Header «Connesso». Focus con id stabili e ritorno alla tessera di partenza; unica deroga alle ombre: l'elemento **a fuoco** si solleva con ombra (HIG Focus and selection).

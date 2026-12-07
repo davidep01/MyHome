@@ -7,7 +7,6 @@ export default defineConfig(({ mode }) => ({
   define: {
     'process.env': JSON.stringify({
       NODE_ENV: mode === 'production' ? 'production' : 'development',
-      DRAGGABLE_DEBUG: false,
     }),
     // Build version (matches the add-on version) so a stale bundle is visible.
     __APP_VERSION__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ? `2.2.${process.env.GITHUB_RUN_NUMBER}` : 'dev'),
@@ -21,10 +20,9 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         // Vendor stabili in chunk separati: a ogni release il kiosk riscarica
-        // solo il codice app, non react/framer/grid (asset hashati `immutable`).
+        // solo il codice app, non react/framer (asset hashati `immutable`).
         manualChunks(id: string) {
           if (!id.includes('node_modules')) return
-          if (id.includes('react-grid-layout')) return 'grid'
           if (id.includes('framer-motion')) return 'motion'
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
         },

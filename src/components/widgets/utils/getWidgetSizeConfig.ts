@@ -7,6 +7,7 @@ export interface WidgetSizeConfig {
   paddingClass: string
   /** Dimensione del glifo dentro il puck (34/38/44px). */
   icon: number
+  /** Classi semantiche: la misura viene dalla scala per taglia in index.css (K05), non dal componente. */
   valueClass: string
   titleClass: string
   /** Numero di slot orizzontali occupati nella griglia a tre colonne. */
@@ -21,18 +22,18 @@ export const WIDGET_SIZE_CONFIG: Record<WidgetVisualSize, WidgetSizeConfig> = {
     minHeight: 76,
     paddingClass: 'p-2.5',
     icon: 16,
-    valueClass: 'text-[18px]',
-    titleClass: 'text-[13px]',
+    valueClass: 'card-value',
+    titleClass: 'card-name',
     slots: 1,
     rows: 2,
   },
   S: {
     size: 'S',
-    minHeight: 104,
-    paddingClass: 'p-3',
+    minHeight: 108,
+    paddingClass: 'p-2.5',
     icon: 18,
-    valueClass: 'text-[22px]',
-    titleClass: 'text-[13px]',
+    valueClass: 'card-value',
+    titleClass: 'card-name',
     slots: 1,
     rows: 3,
   },
@@ -41,8 +42,8 @@ export const WIDGET_SIZE_CONFIG: Record<WidgetVisualSize, WidgetSizeConfig> = {
     minHeight: 136,
     paddingClass: 'p-3.5',
     icon: 20,
-    valueClass: 'text-[28px]',
-    titleClass: 'text-[15px]',
+    valueClass: 'card-value',
+    titleClass: 'card-name',
     slots: 2,
     rows: 3,
   },
@@ -51,8 +52,8 @@ export const WIDGET_SIZE_CONFIG: Record<WidgetVisualSize, WidgetSizeConfig> = {
     minHeight: 186,
     paddingClass: 'p-4',
     icon: 24,
-    valueClass: 'text-[36px]',
-    titleClass: 'text-[17px]',
+    valueClass: 'card-value',
+    titleClass: 'card-name',
     slots: 3,
     rows: 6,
   },
@@ -61,8 +62,8 @@ export const WIDGET_SIZE_CONFIG: Record<WidgetVisualSize, WidgetSizeConfig> = {
     minHeight: 136,
     paddingClass: 'p-4',
     icon: 24,
-    valueClass: 'text-[36px]',
-    titleClass: 'text-[17px]',
+    valueClass: 'card-value',
+    titleClass: 'card-name',
     slots: 3,
     rows: 3,
   },

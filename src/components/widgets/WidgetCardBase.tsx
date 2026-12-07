@@ -1,9 +1,10 @@
 import { motion, type HTMLMotionProps } from 'framer-motion'
-import { AlertTriangle, GripVertical, Lock, LockOpen, WifiOff } from 'lucide-react'
+import { AlertTriangle, Clock3, GripVertical, Lock, LockOpen, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ElementType, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { controlRange, snapControlValue } from '../../lib/controlRange'
 import { cn } from '../../lib/utils'
+import { createHoldController } from './utils/holdController'
 import { getWidgetSizeConfig } from './utils/getWidgetSizeConfig'
 import { widgetTones } from './utils/getRingColorScale'
 import type { WidgetCardBaseProps, WidgetVisualSize } from './types'
@@ -31,6 +32,8 @@ export function WidgetCardShell({
   isUnavailable = false,
   isOffline = false,
   isUnknown = false,
+  unavailableLabel,
+  unavailableCommand,
   isPending = false,
   isEditing = false,
   isDragging = false,
@@ -62,12 +65,15 @@ export function WidgetCardShell({
         isActive && 'widget-card-active',
         (isUnavailable || isOffline) && 'widget-card-muted',
         isDragging && 'widget-card-dragging',
+        media && 'widget-card-has-media',
         className,
       )}
-      style={{ minHeight: cfg.minHeight, '--widget-accent': accentColor } as CSSProperties}
+      // `--tile-accent` = colore della categoria (contratto «Tessera stile Casa» in
+      // index.css): i figli leggono solo la variabile, mai la prop.
+      style={{ minHeight: cfg.minHeight, '--widget-accent': accentColor, '--tile-accent': accentColor } as CSSProperties}
       transition={{ type: 'spring', stiffness: 520, damping: 34 }}
     >
-      {/* Stato attivo = vetro più luminoso: layer bianco che fa solo fade. */}
+      {/* Acceso = superficie piena (--tile-on-bg) che compare in dissolvenza sopra il vetro: solo opacity. */}
       <span className="widget-card-fill absolute inset-0 z-0" aria-hidden="true" />
       <span className="widget-card-tint pointer-events-none absolute inset-0 z-[1]" aria-hidden="true" />
       {/* Media full-bleed (live camera / artwork): sopra il vetro, sotto controlli e testo. */}
@@ -87,25 +93,24 @@ export function WidgetCardShell({
           aria-haspopup={onClickPressed === undefined ? 'dialog' : undefined}
         />
       )}
-      <div className={cn('relative z-30 flex h-full min-h-0 flex-col', interactive && 'pointer-events-none')}>
+      <div className={cn('widget-card-body relative z-30 flex h-full min-h-0 flex-col', interactive && 'pointer-events-none')}>
         {isLoading ? (
           <WidgetCardSkeleton size={size} />
         ) : isError ? (
           <WidgetCardError title={title} />
         ) : isUnavailable || isOffline ? (
-          <WidgetCardUnavailable title={title} offline={isOffline} unknown={isUnknown} size={size} />
+          <WidgetCardUnavailable title={title} offline={isOffline} unknown={isUnknown} size={size} label={unavailableLabel} command={unavailableCommand} />
         ) : (
           children ?? (
             <>
               <div className="flex items-start justify-between gap-2">
-                {Icon && <WidgetCardIcon Icon={Icon} size={size} accentColor={accentColor} active={isActive} />}
+                {Icon && <WidgetCardIcon Icon={Icon} size={size} active={isActive} />}
               </div>
               <WidgetCardIdentity title={title} size={size} active={isActive} />
             </>
           )
         )}
       </div>
-      {isPending && <span role="status" className="pointer-events-none absolute bottom-1 left-3 z-40 text-[11px] text-[var(--ink-secondary)]">Invio comando…</span>}
       {isEditing && <WidgetCardEditOverlay size={size} />}
     </motion.div>
   )
@@ -140,11 +145,12 @@ export function WidgetCardPowerState({
 export function WidgetCardIcon({
   Icon,
   size = 'M',
-  accentColor = widgetTones.neutral.color,
+  accentColor = 'var(--tile-accent)',
   active = false,
 }: {
   Icon: ElementType
   size?: WidgetVisualSize
+  /** Di norma assente: il colore arriva da `--tile-accent` della shell. */
   accentColor?: string
   active?: boolean
 }) {
@@ -157,7 +163,7 @@ export function WidgetCardIcon({
         width: box,
         height: box,
         background: active ? `color-mix(in srgb, ${accentColor} 15%, transparent)` : 'var(--widget-icon-idle)',
-        color: active ? accentColor : 'var(--widget-icon-ink)',
+        color: active ? accentColor : 'var(--tile-icon-off)',
       }}
     >
       <Icon size={cfg.icon} />
@@ -175,9 +181,19 @@ export function WidgetCardIdentity({
   size = 'M',
   active = false,
   singleLineTitle = false,
+  stateIcon: StateIcon,
+  staleLabel,
 }: {
   title: string
   state?: string
+  /** Glifo davanti alla riga di stato (es. «Stato sconosciuto»): il significato non è mai solo nel colore. */
+  stateIcon?: ElementType
+  /**
+   * Stream HA caduto: «Aggiornato alle hh:mm». Il valore perde enfasi (ink
+   * secondario) e porta un piccolo orologio; il testo completo lo mostra una
+   * sola volta lo StatusHeader, qui resta per lo screen reader e il tooltip.
+   */
+  staleLabel?: string | null
   /** Colore della riga di stato quando significativo (riscalda, allarme…). */
   stateColor?: string
   value?: string
@@ -191,15 +207,17 @@ export function WidgetCardIdentity({
   return (
     <div className="widget-card-identity mt-auto min-w-0 pt-1">
       {value !== undefined && (
-        <p className={cn('truncate font-semibold leading-none tracking-tight text-[var(--ink)] tabular-nums', cfg.valueClass)}
-          title={`${value}${unit ?? ''}`}
-          style={value.length > 10 ? { fontSize: `clamp(13px, calc(100cqw / ${value.length * 0.68 + (unit?.length ?? 0) * 0.4}), ${size === 'S' ? 22 : 28}px)` } : undefined}>
+        <p className={cn('truncate font-semibold tracking-tight tabular-nums', staleLabel ? 'text-[var(--ink-secondary)]' : 'text-[var(--ink)]', cfg.valueClass)}
+          title={staleLabel ? `${value}${unit ?? ''} · ${staleLabel}` : `${value}${unit ?? ''}`}
+          // Valori lunghi: si restringono fino al minimo di K05 (17px), poi troncano.
+          style={value.length > 10 ? { fontSize: `clamp(17px, calc(100cqw / ${value.length * 0.68 + (unit?.length ?? 0) * 0.4}), var(--card-value-size))` } : undefined}>
           {value}
-          {unit && <span className="ml-0.5 align-baseline text-[0.55em] font-semibold text-[var(--ink-secondary)]">{unit}</span>}
+          {unit && <span className="ml-0.5 align-baseline text-[length:max(12px,0.6em)] font-semibold text-[var(--ink-secondary)]">{unit}</span>}
+          {staleLabel && <><Clock3 size={14} className="ml-1 inline-block align-baseline text-[var(--ink-secondary)]" aria-hidden="true" /><span className="sr-only">, {staleLabel}</span></>}
         </p>
       )}
       <p className={cn(
-        'font-semibold leading-snug text-[var(--ink)]',
+        'font-semibold text-[var(--ink)]',
         cfg.titleClass,
         value !== undefined ? 'mt-1 line-clamp-1 text-[var(--ink-secondary)]' : singleLineTitle ? 'line-clamp-1' : 'line-clamp-2',
         !active && value === undefined && 'text-[var(--ink)]',
@@ -208,41 +226,161 @@ export function WidgetCardIdentity({
       </p>
       {state && (
         <p
-          className="mt-0.5 truncate text-[13px] font-normal leading-snug"
+          className={cn('card-state mt-0.5 truncate font-normal', StateIcon && 'widget-card-availability')}
           style={{ color: stateColor ?? 'var(--ink-secondary)' }}
         >
-          {state}
+          {StateIcon && <StateIcon size={14} aria-hidden="true" />}
+          {StateIcon ? <span className="truncate">{state}</span> : state}
         </p>
       )}
     </div>
   )
 }
 
-/** Oval 56×32 track inside a 56×44 touch target; geometry shared with group/detail switches. */
-export function WidgetCardToggle({
-  checked,
+/**
+ * Icona-pulsante della tessera (K11): la zona icona È il toggle, come in Casa.
+ * Attiva = riempimento + anello del colore della categoria; spenta = vetro
+ * neutro. Hit area 44×44. Lo switch iOS resta solo nelle righe dei pannelli
+ * (HIG Toggles: fuori da un elenco serve un bottone che fa da toggle).
+ */
+export function WidgetCardIconButton({
+  Icon,
+  size = 'M',
+  accentColor,
+  active = false,
   disabled,
-  onToggle,
-  color = widgetTones.ok.color,
-  label = 'Toggle',
+  unavailable = false,
+  sending = false,
+  label,
+  onPress,
 }: {
-  checked: boolean
+  Icon: ElementType
+  size?: WidgetVisualSize
+  /** Di norma assente: il colore arriva da `--tile-accent` della shell. */
+  accentColor?: string
+  active?: boolean
+  /** Comando momentaneamente occupato (invio in corso). */
   disabled?: boolean
-  onToggle: () => void
-  color?: string
-  label?: string
+  /**
+   * Dispositivo non raggiungibile: il bottone resta nel tab order e annuncia
+   * `aria-disabled`, ma il tocco non agisce (e non apre il dettaglio).
+   */
+  unavailable?: boolean
+  /** Comando in volo (fase `sent`): anello di attività attorno all'icona. */
+  sending?: boolean
+  /** Verbo + nome: «Accendi Luce cucina» / «Spegni Luce cucina». */
+  label: string
+  onPress: () => void
 }) {
+  const cfg = getWidgetSizeConfig(size)
   return (
     <button
       type="button"
-      className={cn('widget-card-toggle pointer-events-auto transition-transform active:scale-95 disabled:opacity-40', checked ? 'on' : '')}
-      style={{ '--toggle-color': color } as CSSProperties}
-      onClick={(event) => { event.stopPropagation(); onToggle() }}
+      className={cn('widget-card-icon-btn pointer-events-auto', active && !unavailable && 'is-on', sending && 'is-sending')}
+      style={accentColor ? { '--tile-accent': accentColor } as CSSProperties : undefined}
+      onClick={(event) => { event.stopPropagation(); if (!unavailable) onPress() }}
       disabled={disabled}
+      aria-disabled={unavailable || undefined}
       aria-label={label}
-      aria-pressed={checked}
+      aria-pressed={unavailable ? undefined : active}
+      aria-busy={sending || undefined}
     >
-      <span className="widget-card-toggle-knob" aria-hidden="true" />
+      {sending && <span className="widget-card-sending-ring" aria-hidden="true" />}
+      <span className={cn('flex items-center justify-center', active && !unavailable && 'widget-card-icon-active')}>
+        <Icon size={cfg.icon} aria-hidden="true" />
+      </span>
+    </button>
+  )
+}
+
+/** Tempo di pressione prolungata per le azioni a impulso (stesso canone delle serrature). */
+export const HOLD_ACTIVATE_MS = 900
+
+/**
+ * Icona-pulsante per le azioni a impulso (cancello): MAI un toggle. Il tap
+ * non agisce, mostra solo il suggerimento; la pressione di 900ms (puntatore o
+ * tastiera) invia l'azione. Il disco di avanzamento fa solo transform.
+ */
+export function WidgetCardHoldIconButton({
+  Icon,
+  size = 'M',
+  accentColor,
+  disabled,
+  sending = false,
+  label,
+  onActivate,
+  onHint,
+}: {
+  Icon: ElementType
+  size?: WidgetVisualSize
+  accentColor?: string
+  disabled?: boolean
+  /** Impulso in volo (fase `sent`). */
+  sending?: boolean
+  /** Es. «Apri Cancello». */
+  label: string
+  onActivate: () => void
+  /** Chiamato quando l'utente rilascia troppo presto (tap): mostra «Tieni premuto…». */
+  onHint: () => void
+}) {
+  const cfg = getWidgetSizeConfig(size)
+  const [holding, setHolding] = useState(false)
+  const latest = useRef({ disabled, onActivate, onHint })
+  useEffect(() => { latest.current = { disabled, onActivate, onHint } }, [disabled, onActivate, onHint])
+  const ctlRef = useRef<ReturnType<typeof createHoldController> | null>(null)
+  useEffect(() => {
+    const ctl = createHoldController({
+      durationMs: HOLD_ACTIVATE_MS,
+      isDisabled: () => Boolean(latest.current.disabled),
+      onActivate: () => latest.current.onActivate(),
+      onHint: () => latest.current.onHint(),
+      onHoldingChange: setHolding,
+    })
+    ctlRef.current = ctl
+    return () => { ctl.dispose(); ctlRef.current = null }
+  }, [])
+  const begin = () => ctlRef.current?.begin()
+  const stop = (early: boolean) => ctlRef.current?.release(early)
+
+  return (
+    <button
+      type="button"
+      className={cn('widget-card-icon-btn pointer-events-auto touch-none', holding && 'scale-95', sending && 'is-sending')}
+      style={accentColor ? { '--tile-accent': accentColor } as CSSProperties : undefined}
+      onPointerDown={(event) => { event.stopPropagation(); if (event.isPrimary && event.button === 0) begin() }}
+      onPointerUp={() => stop(true)}
+      onPointerCancel={() => stop(false)}
+      onPointerLeave={() => stop(false)}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) begin()
+      }}
+      onKeyUp={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        event.stopPropagation()
+        stop(true)
+      }}
+      onBlur={() => stop(false)}
+      disabled={disabled}
+      aria-label={`${label}, tieni premuto`}
+      aria-description="Tieni premuto per 1 secondo: un tocco breve non agisce."
+      aria-busy={sending || undefined}
+    >
+      {sending && <span className="widget-card-sending-ring" aria-hidden="true" />}
+      {holding && (
+        <span
+          className="widget-card-hold-fill absolute inset-0 rounded-full"
+          style={{ background: 'color-mix(in srgb, var(--tile-accent) 30%, transparent)' }}
+          aria-hidden="true"
+        />
+      )}
+      <span className="relative flex items-center justify-center">
+        <Icon size={cfg.icon} aria-hidden="true" />
+      </span>
     </button>
   )
 }
@@ -416,25 +554,27 @@ export function WidgetCardHoldButton({
   accentColor?: string
 }) {
   const [holding, setHolding] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latest = useRef({ disabled, locked, onUnlock })
   useEffect(() => { latest.current = { disabled, locked, onUnlock } }, [disabled, locked, onUnlock])
-
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
+  // Stesso meccanismo del cancello a impulso (WidgetCardHoldIconButton): una sola logica di pressione prolungata.
+  const ctlRef = useRef<ReturnType<typeof createHoldController> | null>(null)
+  useEffect(() => {
+    const ctl = createHoldController({
+      durationMs: HOLD_ACTIVATE_MS,
+      isDisabled: () => Boolean(latest.current.disabled) || !latest.current.locked,
+      onActivate: () => latest.current.onUnlock(),
+      onHint: () => undefined,
+      onHoldingChange: setHolding,
+    })
+    ctlRef.current = ctl
+    return () => { ctl.dispose(); ctlRef.current = null }
   }, [])
 
-  const cancel = () => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
-    setHolding(false)
-  }
+  const cancel = () => ctlRef.current?.release(false)
   const begin = () => {
     if (disabled) return
     if (!locked) { onLock(); return }
-    if (timer.current) return
-    setHolding(true)
-    timer.current = setTimeout(() => { cancel(); if (!latest.current.disabled && latest.current.locked) latest.current.onUnlock() }, 900)
+    ctlRef.current?.begin()
   }
   const start = (event: ReactPointerEvent) => {
     event.stopPropagation()
@@ -494,16 +634,28 @@ export function WidgetCardSkeleton({ size = 'M' }: { size?: WidgetVisualSize }) 
   )
 }
 
-export function WidgetCardUnavailable({ title, offline = false, unknown = false, size = 'M' }: { title: string; offline?: boolean; unknown?: boolean; size?: WidgetVisualSize }) {
+/**
+ * Tessera muta (K12): la zona icona resta al suo posto — il comando, se c'è,
+ * arriva in `command` già disattivato (aria-disabled) — e la riga di stato dice
+ * cosa succede con glifo + testo («Non raggiungibile da 3 h»). Il tocco sul
+ * testo apre comunque il dettaglio (diagnostica, attributi).
+ */
+export function WidgetCardUnavailable({ title, offline = false, unknown = false, size = 'M', label, command }: { title: string; offline?: boolean; unknown?: boolean; size?: WidgetVisualSize; label?: string | null; command?: ReactNode }) {
   const Icon = offline ? WifiOff : AlertTriangle
+  const text = label ?? (offline ? 'Offline' : unknown ? 'Stato sconosciuto' : 'Non disponibile')
   return (
     <div className={cn("flex h-full", size === 'XS' ?"items-center gap-2" :"flex-col")}>
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fill-subtle)] text-[var(--ink-tertiary)]">
-        <Icon size={17} />
-      </div>
+      {command ?? (
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--tile-icon-off)]" style={{ background: 'var(--widget-icon-idle)' }}>
+          <Icon size={17} aria-hidden="true" />
+        </div>
+      )}
       <div className={cn("min-w-0", size === 'XS' ?"flex-1" :"mt-auto pt-2")}>
-        <p className={cn("text-[13px] font-semibold leading-snug text-[var(--ink)]", size === 'XS' ?"truncate" :"line-clamp-2")}>{title}</p>
-        <p className="mt-0.5 truncate text-[13px] text-[var(--ink-tertiary)]">{offline ? 'Offline' : unknown ? 'Stato sconosciuto' : 'Non disponibile'}</p>
+        <p className={cn("card-name font-semibold text-[var(--ink)]", size === 'XS' ?"truncate" :"line-clamp-2")}>{title}</p>
+        <p className="widget-card-availability card-state mt-0.5">
+          <Icon size={14} aria-hidden="true" />
+          <span className="truncate">{text}</span>
+        </p>
       </div>
     </div>
   )
@@ -516,8 +668,8 @@ export function WidgetCardError({ title }: { title: string }) {
         <AlertTriangle size={17} />
       </div>
       <div className="mt-auto pt-2">
-        <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--ink)]">{title}</p>
-        <p className="mt-0.5 text-[13px] text-red-600">Errore controllato</p>
+        <p className="card-name line-clamp-2 font-semibold text-[var(--ink)]">{title}</p>
+        <p className="card-state mt-0.5 text-[var(--danger-red)]">Errore controllato</p>
       </div>
     </div>
   )
@@ -526,7 +678,7 @@ export function WidgetCardError({ title }: { title: string }) {
 export function WidgetCardEditOverlay({ size }: { size: WidgetVisualSize }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 rounded-[var(--radius-card)] border border-dashed border-[#0066cc]/45 bg-[#0066cc]/[0.035]">
-      <div className="absolute right-2 top-2 rounded-full bg-white/92 px-2 py-1 text-[10px] font-bold text-[#0066cc] shadow-sm">{size}</div>
+      <div className="absolute right-2 top-2 rounded-full bg-white/92 px-2 py-1 text-xs font-semibold text-[#0066cc] shadow-sm">{size}</div>
       <div className="absolute bottom-2 left-1/2 flex h-8 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-white/92 text-[var(--ink-secondary)] shadow-sm">
         <GripVertical size={17} />
       </div>

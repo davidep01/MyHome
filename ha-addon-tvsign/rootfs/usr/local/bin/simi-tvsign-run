@@ -1,0 +1,16 @@
+#!/bin/sh
+# Avvio dell'add-on: traduce /data/options.json (Supervisor) nelle variabili
+# documentate di tvsign, poi passa la mano all'entrypoint originale, che
+# prepara /data/tvsign e abbandona i privilegi di root (utente 1000).
+set -eu
+
+OPTIONS=/data/options.json
+mkdir -p "$TVSIGN_DATA"
+chmod 700 "$TVSIGN_DATA"
+
+if [ -f "$OPTIONS" ]; then
+    # Le righe export sono già quotate da shlex: nessun valore viene interpretato dalla shell.
+    eval "$(python /usr/local/lib/simi/options.py "$OPTIONS" "$TVSIGN_DATA")"
+fi
+
+exec /usr/local/bin/tvsign-entrypoint "$@"

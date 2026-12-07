@@ -1,7 +1,8 @@
 import { useEffect, lazy, Suspense, useState } from 'react'
 import { Sidebar } from './Sidebar'
 import { BottomTabBar } from './BottomTabBar'
-import { TabletDashboard } from '../../pages/TabletDashboard'
+import { shouldForceWake } from '../homeview/forceWake'
+import { HomeViewShell } from '../homeview/HomeViewShell'
 import { StatusPage } from '../../pages/StatusPage'
 import { connectHAStream, disconnectHAStream } from '../../api/ha-websocket'
 import { useUIStore, viewFromPath, VIEW_PATHS } from '../../store/ui'
@@ -18,7 +19,6 @@ import { useAutoTheme } from '../../hooks/useAutoTheme'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { useTabletLayout } from '../../hooks/useTabletLayout'
 import { useFullyKiosk } from '../../hooks/useFullyKiosk'
-import { AmbientLayer } from '../home/layers/AmbientLayer'
 import { CriticalEventOverlay } from '../system/CriticalEventOverlay'
 import { useCriticalAlerts } from '../../hooks/useCriticalAlerts'
 import { useEmergencyMode } from '../../hooks/useEmergencyMode'
@@ -29,7 +29,7 @@ import { useEntityStore } from '../../store/entities'
 import { FullscreenCameraOverlay } from '../system/FullscreenCameraOverlay'
 
 // Le viste regia sono lazy: il kiosk (percorso primario) carica solo
-// TabletDashboard; il desktop scarica ogni pagina al primo accesso.
+// HomeView; il desktop scarica ogni pagina al primo accesso.
 // Stato resta eager (è la landing).
 const EntitiesPage = lazy(() => import('../../pages/EntitiesPage').then((m) => ({ default: m.EntitiesPage })))
 const FunctionsPage = lazy(() => import('../../pages/FunctionsPage').then((m) => ({ default: m.FunctionsPage })))
@@ -224,6 +224,8 @@ function KioskShell() {
   const setSelectedEntity = useUIStore((s) => s.setSelectedEntity)
   const { data: layout } = useTabletLayout('home')
   const criticalAlerts = useCriticalAlerts()
+  const doorbellCameraId = useUIStore((s) => s.doorbellCameraId)
+  const forceWake = shouldForceWake({ criticalAlerts: criticalAlerts.length, fullscreenCameraId, doorbellCameraId })
   usePerfMode(layout?.kiosk?.perfProfile)
   useConfigSync()
   useWakeLock()
@@ -243,7 +245,11 @@ function KioskShell() {
     <div className="kiosk-root kiosk-color-canvas relative isolate flex h-full w-full flex-col overflow-hidden">
       <KioskAlarmAudioChannel active={criticalAlerts.length > 0} />
       <main id="main-content" className="relative z-[1] min-h-0 flex-1">
-        <TabletDashboard />
+        <HomeViewShell
+          wakeEntityId={layout?.kiosk?.wakeEntityId}
+          settings={layout?.kiosk?.screensaver}
+          forceWake={forceWake}
+        />
       </main>
 
       <GlassSheet
@@ -255,12 +261,6 @@ function KioskShell() {
       >
         {selectedEntityId && <ContextualPanel entityId={selectedEntityId} />}
       </GlassSheet>
-
-      <AmbientLayer
-        wakeEntityId={layout?.kiosk?.wakeEntityId}
-        settings={layout?.kiosk?.screensaver}
-        forceWake={criticalAlerts.length > 0 || Boolean(fullscreenCameraId)}
-      />
 
       <DoorbellAlert kiosk doorbells={layout?.doorbells ?? []} vision={layout?.ai?.doorbellVision === true} />
       <ConnectionOverlay kiosk />

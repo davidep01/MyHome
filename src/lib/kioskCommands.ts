@@ -11,8 +11,44 @@ import type { KioskDeviceStatus } from '../api/backend'
 
 const BROWSER_COMMANDS = new Set(['reload', 'audioTest'])
 
+/**
+ * L'app Apple TV non ha Fully: esegue da sé `reload` (riconnessione e
+ * configurazione fresca), `say` (sintesi vocale di sistema) e `audioTest`.
+ * Schermo, screensaver e riavvio li governa tvOS, non un'app.
+ */
+export const TVOS_COMMANDS = new Set(['reload', 'say', 'audioTest'])
+
 export function commandNeedsFully(command: string): boolean {
   return !BROWSER_COMMANDS.has(command)
+}
+
+/** Il dispositivo può eseguire questo comando? (tvOS: solo {@link TVOS_COMMANDS}). */
+export function commandAvailable(device: Pick<KioskDeviceStatus, 'fully' | 'platform'>, command: string): boolean {
+  if (device.platform === 'tvos') return TVOS_COMMANDS.has(command)
+  return !commandNeedsFully(command) || device.fully === 'available'
+}
+
+/** Riga di stato dell'app Apple TV: sistema, build e scadenza della firma. */
+export function tvosDeviceSummary(
+  device: Pick<KioskDeviceStatus, 'osVersion' | 'appVersion' | 'appBuild' | 'signatureExpiresAt' | 'signedAt' | 'connection'>,
+  nowMs = Date.now(),
+): string {
+  const format = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const expiry = device.signatureExpiresAt ? Date.parse(device.signatureExpiresAt) : NaN
+  const signed = device.signedAt ? Date.parse(device.signedAt) : NaN
+  const hours = Number.isFinite(expiry) ? (expiry - nowMs) / 3_600_000 : null
+  const when = Number.isFinite(expiry) ? format.format(expiry) : null
+  const signature = hours === null ? 'scadenza firma sconosciuta'
+    : hours <= 0 ? `firma scaduta il ${when}`
+      : `firma valida fino al ${when} (tra ${hours < 48 ? `${Math.floor(hours)} h` : `${Math.floor(hours / 24)} g`})`
+  return [
+    'Apple TV',
+    device.osVersion,
+    device.appVersion && `app ${device.appVersion}${device.appBuild ? ` (${device.appBuild})` : ''}`,
+    signature,
+    Number.isFinite(signed) && `firmata il ${format.format(signed)}`,
+    device.connection === 'poll' && 'dati in polling',
+  ].filter(Boolean).join(' · ')
 }
 
 export type FleetReadiness =

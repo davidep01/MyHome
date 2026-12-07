@@ -77,6 +77,7 @@ if [ -e "$CONFIG_FILE" ] || [ -L "$CONFIG_FILE" ]; then
   KIOSK_OPTION=$(val kiosk_token); [ -n "$KIOSK_OPTION" ]     && KIOSK_OPT="$KIOSK_OPTION"
   OW_KEY=$(val openweather_key);  [ -n "$OW_KEY" ]            && export OPENWEATHER_API_KEY="$OW_KEY"
   GEM_KEY=$(val gemini_key);      [ -n "$GEM_KEY" ]           && export GEMINI_API_KEY="$GEM_KEY"
+  TVSIGN_OPT=$(val tvsign_url);   [ -n "$TVSIGN_OPT" ]        && export MYHOME_TVSIGN_URL="$TVSIGN_OPT"
 fi
 
 # Inside a Home Assistant app, use the Supervisor Core proxy automatically.

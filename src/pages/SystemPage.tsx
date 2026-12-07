@@ -8,7 +8,7 @@ import { GlassCard } from '../components/glass/GlassCard'
 import { ServiceHealthCard } from '../components/system/ServiceHealthCard'
 import { useDashboardConfig, useUpdateConfig } from '../hooks/useDashboardConfig'
 import { alarmApi, kioskApi, systemApi, type HomeRevisionMeta, type KioskDeviceStatus } from '../api/backend'
-import { commandNeedsFully, commandResultLabel, fleetReadiness } from '../lib/kioskCommands'
+import { commandAvailable, commandResultLabel, fleetReadiness, tvosDeviceSummary } from '../lib/kioskCommands'
 import { summaryLabel } from '../lib/homeRevisions'
 import { timeAgo } from '../lib/time'
 import { cn } from '../lib/utils'
@@ -192,7 +192,7 @@ function KioskFleetCard() {
                   <p className="shrink-0 text-[11px] text-[var(--ink-tertiary)]">{d.online ? 'Online' : `Visto ${timeAgo(d.lastSeenAt)}`}</p>
                 </div>
                 <p className="text-[11px] text-[var(--ink-secondary)]">
-                  {[
+                  {d.platform === 'tvos' ? tvosDeviceSummary(d) : [
                     d.battery !== undefined && `Batteria ${d.battery}%${d.charging ? ' ⚡︎' : ''}`,
                     d.screenOn !== undefined && `Schermo ${d.screenOn ? 'acceso' : 'spento'}`,
                     d.brightness !== undefined && `Luminosità ${Math.round((d.brightness / 255) * 100)}%`,
@@ -222,9 +222,26 @@ function FleetActions({
   device: KioskDeviceStatus
   onSend: (target: string, command: string, value?: number | string) => void
 }) {
+  const tvos = device.platform === 'tvos'
   const readiness = fleetReadiness(device)
-  const blocked = !readiness.canRunAll
-  const disabledFor = (command: string) => blocked && commandNeedsFully(command)
+  // L'Apple TV non usa Fully: mostra solo i comandi che l'app esegue davvero.
+  const blocked = !tvos && !readiness.canRunAll
+  const disabledFor = (command: string) => !commandAvailable(device, command)
+  if (tvos) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <FleetButton label="Ricarica" onClick={() => onSend(device.deviceId, 'reload')} />
+        <FleetButton
+          label="Annuncio"
+          onClick={() => {
+            const text = window.prompt('Testo da pronunciare sull’Apple TV:')
+            if (text?.trim()) onSend(device.deviceId, 'say', text.trim().slice(0, 200))
+          }}
+        />
+        <FleetButton label="Prova audio" onClick={() => onSend(device.deviceId, 'audioTest')} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-2">
@@ -232,7 +249,7 @@ function FleetActions({
         <div className="flex items-start gap-2 rounded-[10px] bg-orange-500/10 px-3 py-2">
           <AlertTriangle size={14} className="mt-0.5 shrink-0 text-orange-600" />
           <p className="text-[11px] leading-relaxed text-orange-700">
-            {readiness.canRunAll === false && readiness.reason}
+            {!readiness.canRunAll && readiness.reason}
           </p>
         </div>
       )}

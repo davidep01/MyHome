@@ -37,3 +37,14 @@ describe('MJPEG progress and cancellation', () => {
     expect(await pending).toBeInstanceOf(Error)
   })
 })
+
+describe('flusso MJPEG statico', () => {
+  it('conta i frame consecutivi identici e si azzera con un frame diverso', () => {
+    const frame = (n: number) => Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, ...Array.from({ length: 200 }, () => n), 0xff, 0xd9])
+    const monitor = new JpegFrameMonitor()
+    monitor.accept(frame(1)); monitor.accept(frame(1)); monitor.accept(frame(1))
+    expect(monitor.identicalRun).toBe(2)
+    monitor.accept(frame(2))
+    expect(monitor.identicalRun).toBe(0)
+  })
+})

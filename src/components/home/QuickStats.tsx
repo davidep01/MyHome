@@ -1,10 +1,6 @@
-import { useState } from 'react'
-import { performGroupAction } from '../../lib/entityActions'
-import { useEntityStore } from '../../store/entities'
+import { useAllLightsOff } from '../../hooks/useAllLightsOff'
 import { Lightbulb, Thermometer, Blinds, Power } from 'lucide-react'
 import { useHomeSummary } from '../../hooks/useHomeSummary'
-import { useHAService } from '../../hooks/useHAService'
-import { useHaptic } from '../../hooks/useHaptic'
 import { TEMP_UNIT } from '../../lib/units'
 import { CountUp } from '../anim/CountUp'
 import { LiveDot } from '../anim/LiveDot'
@@ -15,22 +11,8 @@ import type { WidgetSize } from '../../api/backend'
  * you read across the room from a wall tablet. Only shows chips that are relevant.
  */
 export function QuickStats({ size }: { size: WidgetSize }) {
-  const { lightsOn, lightIds, climateActive, coversOpen, avgIndoorTemp } = useHomeSummary()
-  const { call } = useHAService()
-  const { medium } = useHaptic()
-
-  const [pending,setPending] = useState(false)
-  const [error,setError] = useState(false)
-  const allLightsOff = () => {
-    if (pending) return
-    const store=useEntityStore.getState()
-    const ids=lightIds.filter(id=>store.entities[id]?.state==='on')
-    if (!ids.length) return
-    const originals=new Map(ids.map(id=>[id,store.entities[id]]))
-    setPending(true);setError(false)
-    void performGroupAction(ids,()=>{medium();ids.forEach(id=>store.setOptimisticState(id,'off'))},()=>call('light','turn_off',{entity_id:ids}),id=>{const e=originals.get(id);if(e)store.setOptimisticState(id,e.state,e.attributes)})
-      .catch(()=>setError(true)).finally(()=>setPending(false))
-  }
+  const { climateActive, coversOpen, avgIndoorTemp } = useHomeSummary()
+  const { lightsOn, run: allLightsOff, pending, error } = useAllLightsOff()
 
   const hasAny = lightsOn > 0 || climateActive > 0 || coversOpen > 0 || avgIndoorTemp !== null
   if (!hasAny && !pending && !error) {

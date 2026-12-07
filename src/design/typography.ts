@@ -8,3 +8,19 @@ export const typography = {
   captionStrong: 'text-sm font-semibold leading-[1.29] tracking-[-0.01em]',
   fine: 'text-xs font-normal leading-none tracking-[-0.01em]',
 }
+
+/**
+ * Scala tipografica della tessera (K05): legata alla TAGLIA, non al componente.
+ * Fonte dei numeri per i test; i valori vivono come custom property
+ * `--card-*` su `.widget-card-shell[data-widget-size]` in `src/index.css`.
+ * Valore/stato principale e nome crescono con la taglia; etichette mai < 12px.
+ */
+export const cardTypeScale = {
+  XS: { value: [17, 22], name: [15, 20], state: [14, 20] },
+  S: { value: [17, 22], name: [15, 20], state: [14, 20] },
+  M: { value: [20, 28], name: [15, 20], state: [14, 20] },
+  L: { value: [24, 34], name: [17, 24], state: [15, 22] },
+  XL: { value: [24, 34], name: [17, 24], state: [15, 22] },
+} as const
+/** Minimo assoluto di qualunque testo sul kiosk (HIG Typography: minimo 11 pt iOS, qui 12 px per lettura a distanza). */
+export const CARD_LABEL_MIN_PX = 12

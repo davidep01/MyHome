@@ -3,7 +3,11 @@ import { useEntityStore } from '../store/entities'
 import { useDoorbellEvents } from '../store/doorbellEvents'
 import { alarmTestNeedsSync, useAlarmTestStore } from '../store/alarmTest'
 import { alarmApi, ApiError, haApi, kioskApi, type AlarmTestRemoteState } from './backend'
+import { executeKioskCommand, forgetKioskRestart, getKioskDeviceId, rememberKioskRestart } from '../lib/kioskDevice'
 import { reportManualIntent, reportManualResult } from '../lib/manualTelemetry'
+import { commandKey, targetEntityIds } from '../lib/commandState'
+import { setCommandTimeoutHandler, useCommandStore } from '../store/commands'
+import { useFullyKioskStore } from '../store/fullyKiosk'
 
 /**
  * Live Home Assistant data for every client (kiosk AND desktop).
@@ -40,6 +44,8 @@ let streamWatchdog: ReturnType<typeof setTimeout> | null = null
 let streamInitialTimer: ReturnType<typeof setTimeout> | null = null
 let streamRetryTimer: ReturnType<typeof setTimeout> | null = null
 let manuallyClosed = false
+let lastStreamFrameAt = 0
+let streamNeedsResync = false
 let alarmSyncTimer: ReturnType<typeof setInterval> | null = null
 let alarmSyncInFlight: Promise<void> | null = null
 
@@ -103,7 +109,7 @@ function applyStreamEvent(event: HaStreamEvent): void {
     useAlarmTestStore.getState().sync(event)
   } else if (event.type === 'kiosk-command') {
     // Comando dalla regia (§4.5/§12): lo esegue solo il tablet bersaglio.
-    void import('../lib/kioskDevice').then(async ({ executeKioskCommand, getKioskDeviceId, rememberKioskRestart, forgetKioskRestart }) => {
+    void (async () => {
       const isKiosk = document.documentElement.classList.contains('kiosk-mode')
       if (!isKiosk) return
       const deviceId = getKioskDeviceId()
@@ -127,7 +133,7 @@ function applyStreamEvent(event: HaStreamEvent): void {
         ok: outcome.ok,
         ...(outcome.ok ? {} : { reason: outcome.reason }),
       }).catch(() => {})
-    }).catch(() => {})
+    })().catch(() => {})
   }
 }
 
@@ -189,6 +195,7 @@ function pollProxyStates(): Promise<void> {
 
 export async function connectHAProxy(): Promise<void> {
   manuallyClosed = false
+  startWakeResync()
   startAlarmTestSync()
   if (proxyPollTimer) return
   useEntityStore.getState().setConnectionStatus('connecting')
@@ -225,6 +232,7 @@ export async function connectHAStream(): Promise<void> {
     await connectHAProxy()
     return
   }
+  startWakeResync()
   if (eventSource) return
   if (streamRetryTimer) clearTimeout(streamRetryTimer)
   streamRetryTimer = null
@@ -244,12 +252,17 @@ export async function connectHAStream(): Promise<void> {
     streamRetryTimer = setTimeout(() => { void connectHAStream() }, 15_000)
   }
   const watch = (timeout = 35_000) => {
+    lastStreamFrameAt = Date.now()
     if (streamWatchdog) clearTimeout(streamWatchdog)
     streamWatchdog = setTimeout(toPoll, timeout)
   }
   streamInitialTimer = setTimeout(toPoll, 6000)
   es.addEventListener('ready', () => {
-    if (eventSource === es) watch()
+    if (eventSource !== es) return
+    watch()
+    // Riconnessione dopo un errore: oltre al resume/snapshot del server, uno
+    // snapshot REST garantisce che nessuno stato vecchio o ottimistico resti.
+    if (streamNeedsResync) { streamNeedsResync = false; void resyncFromSource() }
   })
   es.addEventListener('ping', () => {
     if (eventSource === es) watch()
@@ -272,6 +285,7 @@ export async function connectHAStream(): Promise<void> {
   es.onerror = () => {
     if (eventSource !== es || manuallyClosed) return
     useEntityStore.getState().setConnectionStatus('connecting')
+    streamNeedsResync = true
     startAlarmTestSync()
     watch(6000)
   }
@@ -279,6 +293,7 @@ export async function connectHAStream(): Promise<void> {
 
 export function disconnectHAStream() {
   manuallyClosed = true
+  stopWakeResync()
   if (streamWatchdog) clearTimeout(streamWatchdog)
   if (streamInitialTimer) clearTimeout(streamInitialTimer)
   if (streamRetryTimer) clearTimeout(streamRetryTimer)
@@ -293,28 +308,134 @@ export function isHAManuallyClosed(): boolean {
   return manuallyClosed
 }
 
+// ── Riallineo alla sorgente ──────────────────────────────────────────────────
+
+/** Oltre questo silenzio dello stream (ping ogni ~15 s) lo consideriamo morto dopo un sonno. */
+const STREAM_STALE_MS = 40_000
+const RESYNC_MIN_GAP_MS = 1_000
+let resyncInFlight: Promise<void> | null = null
+let lastResyncAt = 0
+
+/**
+ * Snapshot completo dalla sorgente (REST via proxy backend). Sostituisce lo
+ * stato locale, quindi annulla gli ottimismi scaduti e gli stati vecchi; le
+ * entità con un comando ancora in attesa (`sent`) mantengono l'ottimismo
+ * finché non scade, per non far lampeggiare la UI.
+ */
+export function resyncFromSource(force = false): Promise<void> {
+  if (resyncInFlight) return resyncInFlight
+  if (!force && Date.now() - lastResyncAt < RESYNC_MIN_GAP_MS) return Promise.resolve()
+  const generation = useEntityStore.getState().sourceGeneration
+  const task = (async () => {
+    try {
+      const states = await haApi.states() as HassEntity[]
+      lastResyncAt = Date.now()
+      if (manuallyClosed || generation !== useEntityStore.getState().sourceGeneration) return
+      const current = useEntityStore.getState().entities
+      const records = useCommandStore.getState().records
+      const next: HassEntities = {}
+      for (const entity of states) next[entity.entity_id] = entity
+      resetDeltaBuffer()
+      useEntityStore.getState().setEntities(next)
+      // Il realEntities è ora la sorgente; ri-applica solo l'ottimismo dei comandi in volo.
+      const keep = Object.entries(records).filter(([id, rec]) => rec.phase === 'sent' && current[id] && next[id])
+      if (keep.length) useEntityStore.setState(st => ({ entities: { ...st.entities, ...Object.fromEntries(keep.map(([id]) => [id, current[id]])) } }))
+      useCommandStore.getState().evaluate()
+    } catch { /* il prossimo evento/poll riallinea comunque */ }
+  })().finally(() => { resyncInFlight = null })
+  resyncInFlight = task
+  return task
+}
+
+function reconnectStreamIfStale(): void {
+  if (!eventSource || manuallyClosed) return
+  if (Date.now() - lastStreamFrameAt < STREAM_STALE_MS) return
+  // Connessione morta durante il sonno: una nuova EventSource non porta
+  // Last-Event-ID, quindi il server invia uno snapshot completo.
+  eventSource.close()
+  eventSource = null
+  if (streamWatchdog) clearTimeout(streamWatchdog)
+  if (streamInitialTimer) clearTimeout(streamInitialTimer)
+  streamWatchdog = streamInitialTimer = null
+  void connectHAStream()
+}
+
+function onWake(): void {
+  if (manuallyClosed) return
+  reconnectStreamIfStale()
+  void resyncFromSource()
+}
+
+let wakeCleanup: (() => void) | null = null
+function startWakeResync(): void {
+  if (wakeCleanup || typeof document === 'undefined') return
+  const onVisible = () => { if (document.visibilityState === 'visible') onWake() }
+  document.addEventListener('visibilitychange', onVisible)
+  // `wakeKiosk` e il bridge Fully portano screenOn a true: stesso risveglio.
+  const unsubscribe = useFullyKioskStore.subscribe((s, p) => { if (s.screenOn === true && p.screenOn !== true) onWake() })
+  setCommandTimeoutHandler(() => { void resyncFromSource(true) })
+  wakeCleanup = () => {
+    document.removeEventListener('visibilitychange', onVisible)
+    unsubscribe()
+    setCommandTimeoutHandler(null)
+  }
+}
+function stopWakeResync(): void {
+  wakeCleanup?.()
+  wakeCleanup = null
+}
+
 // ── Actions ──────────────────────────────────────────────────────────────────
 
 /**
  * Calls an HA service through the backend proxy (the only action path: the
  * token stays server-side and the tablet allowlist applies uniformly).
  */
-export async function callService(
+const inFlightCalls = new Map<string, Promise<void>>()
+
+/**
+ * Regola di dedup: una richiesta IDENTICA (servizio+dati) già in volo non
+ * riparte: il secondo tocco riceve la stessa promessa → una sola fetch.
+ * Un comando DIVERSO sulla stessa entità durante il volo è respinto più in
+ * alto da `performEntityAction` (CommandBusyError), così un doppio tocco su un
+ * toggle non produce mai due toggle opposti.
+ */
+export function callService(
   domain: string,
   service: string,
   serviceData?: Record<string, unknown>,
 ): Promise<void> {
+  const key = commandKey(domain, service, serviceData)
+  const existing = inFlightCalls.get(key)
+  if (existing) return existing
+  const task = sendService(domain, service, serviceData, key).finally(() => { inFlightCalls.delete(key) })
+  inFlightCalls.set(key, task)
+  return task
+}
+
+async function sendService(
+  domain: string,
+  service: string,
+  serviceData: Record<string, unknown> | undefined,
+  key: string,
+): Promise<void> {
+  const commands = useCommandStore.getState()
+  const targets = targetEntityIds(serviceData).filter(id => useEntityStore.getState().entities[id])
+  for (const id of targets) commands.begin(id, key, service)
   // HOME AI CORE osserva il gesto su un canale separato: il comando parte
   // comunque, identico, anche se la telemetria non è disponibile.
   const operationId = reportManualIntent(domain, service, serviceData)
   try {
     await haApi.service(domain, service, serviceData, operationId)
     if (operationId) reportManualResult(operationId, 'accepted')
+    for (const id of targets) useCommandStore.getState().ack(id, key)
   } catch (error) {
     if (operationId) {
       const status = error instanceof ApiError ? error.status : undefined
       reportManualResult(operationId, status && status < 500 ? 'failed' : 'unknown', status)
     }
+    const message = error instanceof ApiError && error.status >= 500 ? 'Home Assistant non risponde' : error instanceof Error && error.message ? error.message : 'Comando non eseguito · riprova'
+    for (const id of targets) useCommandStore.getState().fail(id, key, message)
     throw error
   }
 }

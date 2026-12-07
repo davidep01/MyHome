@@ -40,7 +40,8 @@ export function deriveHomeScenes(entities: HassEntities, overrides: Record<strin
     .map((e) => {
       const label = overrides?.[e.entity_id]?.label || (e.attributes?.friendly_name as string | undefined) || e.entity_id.split('.')[1].replace(/_/g, ' ')
       const st = styleFor(`${label} ${e.entity_id}`)
-      const unavailableReason = !connected ? 'Home Assistant non connesso' : ['unavailable', 'unknown'].includes(e.state) ? 'Scena non disponibile' : undefined
+      // Una scena mai attivata ha stato `unknown` ma è utilizzabile: solo `unavailable` la blocca.
+      const unavailableReason = !connected ? 'Home Assistant non connesso' : e.state === 'unavailable' ? 'Scena non disponibile' : undefined
       return { entityId: e.entity_id, label, icon: st.icon, color: st.color, ...(unavailableReason ? { unavailableReason } : {}) }
     }).sort((a, b) => a.label.localeCompare(b.label))
 }

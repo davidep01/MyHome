@@ -1,3 +1,4 @@
+import { plural } from '../../../lib/plural'
 import { useModalFocus } from '../../../hooks/useModalFocus'
 import { createElement, useMemo, useRef } from 'react'
 import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
@@ -80,7 +81,7 @@ export function SpacesCatalog({
                 <h1 className="text-[44px] font-light leading-none tracking-tight text-[var(--ink)]">Spazi</h1>
                 <p className="mt-2 text-[15px] text-[var(--ink-secondary)]">
                   {rooms.length} {rooms.length === 1 ? 'stanza' : 'stanze'}
-                  {totalActive > 0 ? ` · ${totalActive} ${totalActive === 1 ? 'dispositivo attivo' : 'dispositivi attivi'}` : ' · tutto tranquillo'}
+                  {totalActive > 0 ? ` · ${plural(totalActive, 'dispositivo attivo', 'dispositivi attivi')}` : ' · tutto tranquillo'}
                 </p>
               </div>
               <button
@@ -117,8 +118,8 @@ function roomFacts(room: RoomOverview): string[] {
   if (room.mediaTitle) facts.push(room.mediaTitle)
   if (room.heating) facts.push('Riscaldamento attivo')
   if (room.cooling) facts.push('Raffrescamento attivo')
-  if (room.lightsOn > 0) facts.push(room.lightsOn === 1 ? '1 luce accesa' : `${room.lightsOn} luci accese`)
-  if (room.unlocked > 0) facts.push(room.unlocked === 1 ? 'Serratura aperta' : `${room.unlocked} serrature aperte`)
+  if (room.lightsOn > 0) facts.push(plural(room.lightsOn, 'luce accesa', 'luci accese'))
+  if (room.unlocked > 0) facts.push(room.unlocked === 1 ? 'Serratura aperta' : plural(room.unlocked, 'serratura aperta', 'serrature aperte'))
   if (room.coversOpen > 0) facts.push(room.coversOpen === 1 ? '1 apertura su' : `${room.coversOpen} aperture su`)
   if (room.vacuumBusy) facts.push('Pulizia in corso')
   if (facts.length === 0) facts.push('Tutto spento')

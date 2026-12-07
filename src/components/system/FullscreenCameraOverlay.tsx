@@ -8,7 +8,7 @@ import { useHAEntity } from '../../hooks/useHAEntity'
 import { useUIStore } from '../../store/ui'
 import { markKioskActivity } from '../../lib/kioskActivity'
 import { entityName } from '../widgets/utils/mapEntityToWidgetCard'
-import { CAMERA_STATUS_LABELS, type CameraPlaybackStatus } from '../../lib/cameraTransport'
+import { CAMERA_VIEWER_LABELS, type CameraPlaybackStatus } from '../../lib/cameraTransport'
 import { CameraStream } from '../widgets/CameraStream'
 import { ShortcutActionButton } from '../controls/ShortcutActionButton'
 
@@ -29,7 +29,23 @@ export function FullscreenCameraOverlay({
   )
 
   useModalFocus(true, panelRef, () => setFullscreenCamera(null), 85)
-  useEffect(() => { markKioskActivity() }, [])
+  useEffect(() => {
+    markKioskActivity()
+    let timer: ReturnType<typeof setTimeout>
+    const renew = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => setFullscreenCamera(null), 60_000)
+    }
+    renew()
+    const panel = panelRef.current
+    panel?.addEventListener('pointerdown', renew)
+    panel?.addEventListener('keydown', renew)
+    return () => {
+      clearTimeout(timer)
+      panel?.removeEventListener('pointerdown', renew)
+      panel?.removeEventListener('keydown', renew)
+    }
+  }, [setFullscreenCamera, entityId])
 
   return (
     <section
@@ -41,10 +57,10 @@ export function FullscreenCameraOverlay({
       aria-label={`Video a schermo intero: ${entityName(entity)}`}
     >
       <CameraStream entityId={entityId} fit="contain" muted preferLive badge priority onStatusChange={setPlaybackStatus} />
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-gradient-to-b from-black/75 to-transparent px-5 pb-12 pt-[max(20px,env(safe-area-inset-top))]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-5 pb-14 pt-[max(20px,env(safe-area-inset-top))]">
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-semibold text-white">{entityName(entity)}</p>
-          <p className="text-sm text-white/60">{CAMERA_STATUS_LABELS[playbackStatus]}</p>
+          <p className="text-base font-semibold text-white/90">{CAMERA_VIEWER_LABELS[playbackStatus]}</p>
         </div>
         <button
           type="button"

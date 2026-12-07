@@ -1,5 +1,6 @@
 import type { TabletDashboardLayout } from '../api/backend'
 import { HOME_COLS, HOME_ROW_HEIGHT, HOME_SIZE_WH, parseHomeWidgets } from '../../backend/src/lib/home-layout'
+import { validateHomeView } from '../../backend/src/lib/home-view'
 import { validateConfigPatch } from '../../backend/src/lib/config-validation'
 
 const CACHE_PREFIX = 'myhome.kiosk.layout.'
@@ -31,11 +32,12 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function validateCachedLayout(value: unknown, dashboardId: string): value is TabletDashboardLayout {
-  if (!record(value) || typeof value.haGeneration !== 'string' || !/^[a-f0-9-]{36}$/i.test(value.haGeneration) || value.schemaVersion !== 3 || value.dashboardId !== dashboardId
+  if (!record(value) || typeof value.haGeneration !== 'string' || !/^[a-f0-9-]{36}$/i.test(value.haGeneration) || (value.schemaVersion !== 3 && value.schemaVersion !== 4) || value.dashboardId !== dashboardId
     || !Number.isSafeInteger(value.layoutVersion) || Number(value.layoutVersion) < 1
     || typeof value.updatedAt !== 'string' || !Number.isFinite(Date.parse(value.updatedAt))
     || !['desktop', 'tablet', 'migration', 'system'].includes(String(value.updatedBy))
     || typeof value.userName !== 'string' || typeof value.dashboardName !== 'string') return false
+  if (value.homeView !== undefined && !validateHomeView(value.homeView).ok) return false
   const widgets = parseHomeWidgets(value.widgets)
   if (!widgets || !record(value.layout)) return false
   const layout = value.layout

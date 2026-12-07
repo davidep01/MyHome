@@ -1,0 +1,5 @@
+# Immagine ufficiale di tvsign (MIT, github.com/esalwey/tvsign) fissata per digest:
+# un aggiornamento di tvsign è una scelta esplicita (nuova versione dell'add-on).
+build_from:
+  aarch64: "ghcr.io/esalwey/tvsign:1.0.2@sha256:dbdd65f0bba41ffcb30333deffae3295d0cf16b6bf2ff53a4f2aec1c95502e5b"
+  amd64: "ghcr.io/esalwey/tvsign:1.0.2@sha256:dbdd65f0bba41ffcb30333deffae3295d0cf16b6bf2ff53a4f2aec1c95502e5b"

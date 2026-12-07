@@ -1,0 +1,669 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		086CB8E57CE1B07571DE44D5 /* BackendClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17CD367E67730EDD79D3E71 /* BackendClient.swift */; };
+		166449E19739D225FF9E22B9 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAAB84416A3FECF3FF2F06CD /* JSONValue.swift */; };
+		1B2F0ABFF71CA9616BEF0E3F /* SSEParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F067C579872EF44E6C547F16 /* SSEParser.swift */; };
+		278298CAFF6CF2B6844C7868 /* CardIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2242400CE19E1C37DA5F041D /* CardIcon.swift */; };
+		294F56EE40DF31499E72459A /* Tokens.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 071E194F95F2F831C957612D /* Tokens.generated.swift */; };
+		2F40BAF1F2A5324B63274626 /* NowPlayingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BEF4FD7BD1FB0DFBC61A643 /* NowPlayingViews.swift */; };
+		2F61AFE70585E499C15A0334 /* StatusHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF13E1FDA7CBF044D9567E6 /* StatusHeaderView.swift */; };
+		3D678BC7BE1D719BB2C34CF0 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A756CAD46614CA2AE8485533 /* AppModel.swift */; };
+		4A715A975255783BF869DD0F /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4969DB672673514740E95C /* CardView.swift */; };
+		5CBF8A58D6248C9212B7EDC1 /* SetupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771D52F9649ADB9E9BB299A7 /* SetupViews.swift */; };
+		762659D8BBF03E9842B89263 /* MyHomeTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCDF0E753A8309063109B7A1 /* MyHomeTVApp.swift */; };
+		814C5394D49D74A751226E67 /* HomeViewNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3C525CEA6AEE1C978754DF /* HomeViewNavigationUITests.swift */; };
+		81E1EEA5807C0DD33316300B /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D6A014737A0783DCE91E11 /* Theme.swift */; };
+		980974C32E49D3DA0C527E9D /* HomeRemoteUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48FA54FE0DF7FE914FB4C22 /* HomeRemoteUITests.swift */; };
+		9BBB3ADE117DA1A7BE8006AA /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C0D4BEB699179DA393E6AD /* DeviceInfo.swift */; };
+		AFC9C6B99A2FD22E60639D23 /* KernelBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FDCFFA44B67162F4336D4DF /* KernelBridge.swift */; };
+		C5520F202EDB73DA3A31B048 /* HomeInfoViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E41F81F4B6FBEF35AD439AF /* HomeInfoViews.swift */; };
+		C81A67D6B7D3148DB95D0AFF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC0BE927929369A315810A49 /* Assets.xcassets */; };
+		C93A0E85F065AA2334F6E890 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13CE3FAA8051D0E8CFF34696 /* HomeView.swift */; };
+		CA06FD2E558C4478851BF7C3 /* MyHomeTVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1D56CD18FA1DDB58FE5ABC /* MyHomeTVTests.swift */; };
+		D1EE640FCC0D9BC710C2370B /* CameraViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66807109776671F4E7A0E01F /* CameraViews.swift */; };
+		E280EF36B1D72049804EBA8A /* HomeViewShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C35D944F9D08FF13B22CC03 /* HomeViewShell.swift */; };
+		E615F9FC3E3A4EDCEB39C741 /* OverlayViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E7D7ED320DC14889B0373F /* OverlayViews.swift */; };
+		F1E45F4973001329156E370C /* EntityDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B338AD5138EEACDA645618C0 /* EntityDetailView.swift */; };
+		F8E08B20AAC9B7BB47B50279 /* KernelModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 938C782E713F0A4BC7067282 /* KernelModels.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1AFE2129FC1090FC3756C985 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6B7CDB883EDB131DE19289B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 58066F335C17D7B94071E0DE;
+			remoteInfo = MyHomeTV;
+		};
+		C6A5365EDF3A13347D3CD97D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6B7CDB883EDB131DE19289B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 58066F335C17D7B94071E0DE;
+			remoteInfo = MyHomeTV;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		071E194F95F2F831C957612D /* Tokens.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.generated.swift; sourceTree = "<group>"; };
+		0B0FA1EA5D5B66C9AED4A6B6 /* MyHomeTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MyHomeTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		13CE3FAA8051D0E8CFF34696 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		2242400CE19E1C37DA5F041D /* CardIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardIcon.swift; sourceTree = "<group>"; };
+		28D6A014737A0783DCE91E11 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		2FF13E1FDA7CBF044D9567E6 /* StatusHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusHeaderView.swift; sourceTree = "<group>"; };
+		3A1D56CD18FA1DDB58FE5ABC /* MyHomeTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyHomeTVTests.swift; sourceTree = "<group>"; };
+		3BEF4FD7BD1FB0DFBC61A643 /* NowPlayingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingViews.swift; sourceTree = "<group>"; };
+		4B3C525CEA6AEE1C978754DF /* HomeViewNavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewNavigationUITests.swift; sourceTree = "<group>"; };
+		4C4969DB672673514740E95C /* CardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardView.swift; sourceTree = "<group>"; };
+		66807109776671F4E7A0E01F /* CameraViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraViews.swift; sourceTree = "<group>"; };
+		6C35D944F9D08FF13B22CC03 /* HomeViewShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewShell.swift; sourceTree = "<group>"; };
+		6E41F81F4B6FBEF35AD439AF /* HomeInfoViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeInfoViews.swift; sourceTree = "<group>"; };
+		771D52F9649ADB9E9BB299A7 /* SetupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupViews.swift; sourceTree = "<group>"; };
+		77C0D4BEB699179DA393E6AD /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
+		7A371F86BC863B2D1C52B84F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		7FDCFFA44B67162F4336D4DF /* KernelBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelBridge.swift; sourceTree = "<group>"; };
+		938C782E713F0A4BC7067282 /* KernelModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelModels.swift; sourceTree = "<group>"; };
+		A17CD367E67730EDD79D3E71 /* BackendClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendClient.swift; sourceTree = "<group>"; };
+		A756CAD46614CA2AE8485533 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		B338AD5138EEACDA645618C0 /* EntityDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityDetailView.swift; sourceTree = "<group>"; };
+		B7A9AF2E72629D738D3520A5 /* MyHomeTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MyHomeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC0BE927929369A315810A49 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BCDF0E753A8309063109B7A1 /* MyHomeTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyHomeTVApp.swift; sourceTree = "<group>"; };
+		D320A2E2608454B385C89212 /* MyHomeTVTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MyHomeTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F067C579872EF44E6C547F16 /* SSEParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEParser.swift; sourceTree = "<group>"; };
+		F48FA54FE0DF7FE914FB4C22 /* HomeRemoteUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeRemoteUITests.swift; sourceTree = "<group>"; };
+		F8E7D7ED320DC14889B0373F /* OverlayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayViews.swift; sourceTree = "<group>"; };
+		FAAB84416A3FECF3FF2F06CD /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0CA08CA00045D348E11D7278 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B7A9AF2E72629D738D3520A5 /* MyHomeTV.app */,
+				D320A2E2608454B385C89212 /* MyHomeTVTests.xctest */,
+				0B0FA1EA5D5B66C9AED4A6B6 /* MyHomeTVUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0F2A1CAAFBC168764C5E2071 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				BC0BE927929369A315810A49 /* Assets.xcassets */,
+				7A371F86BC863B2D1C52B84F /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		17466194D705693D79C43DAD = {
+			isa = PBXGroup;
+			children = (
+				DD7A4449B1AA61E19C1ACD47 /* MyHomeTV */,
+				D03A30DB30FAD79BF3EA576C /* MyHomeTVTests */,
+				5C8CEB622D55BD1BD95D4AFB /* MyHomeTVUITests */,
+				0CA08CA00045D348E11D7278 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5C8CEB622D55BD1BD95D4AFB /* MyHomeTVUITests */ = {
+			isa = PBXGroup;
+			children = (
+				F48FA54FE0DF7FE914FB4C22 /* HomeRemoteUITests.swift */,
+				4B3C525CEA6AEE1C978754DF /* HomeViewNavigationUITests.swift */,
+			);
+			path = MyHomeTVUITests;
+			sourceTree = "<group>";
+		};
+		62FF6D8C2587FD7AD755AF9F /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A756CAD46614CA2AE8485533 /* AppModel.swift */,
+				A17CD367E67730EDD79D3E71 /* BackendClient.swift */,
+				77C0D4BEB699179DA393E6AD /* DeviceInfo.swift */,
+				FAAB84416A3FECF3FF2F06CD /* JSONValue.swift */,
+				7FDCFFA44B67162F4336D4DF /* KernelBridge.swift */,
+				938C782E713F0A4BC7067282 /* KernelModels.swift */,
+				F067C579872EF44E6C547F16 /* SSEParser.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		6542318775C431E638E2AFFA /* App */ = {
+			isa = PBXGroup;
+			children = (
+				BCDF0E753A8309063109B7A1 /* MyHomeTVApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		8E52495403299EB4A71D9579 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				2242400CE19E1C37DA5F041D /* CardIcon.swift */,
+				28D6A014737A0783DCE91E11 /* Theme.swift */,
+				071E194F95F2F831C957612D /* Tokens.generated.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		D03A30DB30FAD79BF3EA576C /* MyHomeTVTests */ = {
+			isa = PBXGroup;
+			children = (
+				3A1D56CD18FA1DDB58FE5ABC /* MyHomeTVTests.swift */,
+			);
+			path = MyHomeTVTests;
+			sourceTree = "<group>";
+		};
+		DD7A4449B1AA61E19C1ACD47 /* MyHomeTV */ = {
+			isa = PBXGroup;
+			children = (
+				6542318775C431E638E2AFFA /* App */,
+				62FF6D8C2587FD7AD755AF9F /* Core */,
+				8E52495403299EB4A71D9579 /* Design */,
+				0F2A1CAAFBC168764C5E2071 /* Resources */,
+				F18178BD4175552F697B42EA /* Views */,
+			);
+			path = MyHomeTV;
+			sourceTree = "<group>";
+		};
+		F18178BD4175552F697B42EA /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				66807109776671F4E7A0E01F /* CameraViews.swift */,
+				4C4969DB672673514740E95C /* CardView.swift */,
+				B338AD5138EEACDA645618C0 /* EntityDetailView.swift */,
+				6E41F81F4B6FBEF35AD439AF /* HomeInfoViews.swift */,
+				13CE3FAA8051D0E8CFF34696 /* HomeView.swift */,
+				6C35D944F9D08FF13B22CC03 /* HomeViewShell.swift */,
+				3BEF4FD7BD1FB0DFBC61A643 /* NowPlayingViews.swift */,
+				F8E7D7ED320DC14889B0373F /* OverlayViews.swift */,
+				771D52F9649ADB9E9BB299A7 /* SetupViews.swift */,
+				2FF13E1FDA7CBF044D9567E6 /* StatusHeaderView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		35DA8562213D0EFF8877208D /* MyHomeTVTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 51F0933E656F2623343C9156 /* Build configuration list for PBXNativeTarget "MyHomeTVTests" */;
+			buildPhases = (
+				5CFB9FCECB6026D61D641F98 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B9906CE8DDEBAC9A9B1DAB4E /* PBXTargetDependency */,
+			);
+			name = MyHomeTVTests;
+			packageProductDependencies = (
+			);
+			productName = MyHomeTVTests;
+			productReference = D320A2E2608454B385C89212 /* MyHomeTVTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		3F1BF91A0D0B7C91502DA06C /* MyHomeTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC43033E44FB896FD31A0CA8 /* Build configuration list for PBXNativeTarget "MyHomeTVUITests" */;
+			buildPhases = (
+				2BCAE13FC3C0EF415CCB2E78 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BAE566F5C3C9A21C6D372D06 /* PBXTargetDependency */,
+			);
+			name = MyHomeTVUITests;
+			packageProductDependencies = (
+			);
+			productName = MyHomeTVUITests;
+			productReference = 0B0FA1EA5D5B66C9AED4A6B6 /* MyHomeTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		58066F335C17D7B94071E0DE /* MyHomeTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8243FAC375238C0ACEC186F2 /* Build configuration list for PBXNativeTarget "MyHomeTV" */;
+			buildPhases = (
+				B37ACFFAE4D6C60561BEC5EC /* Kernel S.I.M.I. */,
+				164ABF7A78661464E4619EDE /* Sources */,
+				34B929F98FEBF1DA5B8C48F0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MyHomeTV;
+			packageProductDependencies = (
+			);
+			productName = MyHomeTV;
+			productReference = B7A9AF2E72629D738D3520A5 /* MyHomeTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6B7CDB883EDB131DE19289B8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					35DA8562213D0EFF8877208D = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					3F1BF91A0D0B7C91502DA06C = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 58066F335C17D7B94071E0DE;
+					};
+					58066F335C17D7B94071E0DE = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A263E7C7DAFFFEEBEDA47B01 /* Build configuration list for PBXProject "MyHomeTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 17466194D705693D79C43DAD;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0CA08CA00045D348E11D7278 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				58066F335C17D7B94071E0DE /* MyHomeTV */,
+				35DA8562213D0EFF8877208D /* MyHomeTVTests */,
+				3F1BF91A0D0B7C91502DA06C /* MyHomeTVUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		34B929F98FEBF1DA5B8C48F0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C81A67D6B7D3148DB95D0AFF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B37ACFFAE4D6C60561BEC5EC /* Kernel S.I.M.I. */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Kernel S.I.M.I.";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Lo stesso codice TypeScript del kiosk, impacchettato per JavaScriptCore.\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\ncd \"$SRCROOT/../..\" || exit 1\nnode scripts/build-tvos-kernel.mjs \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" || {\n  echo \"error: impossibile generare il kernel S.I.M.I. (serve node e npm install nella radice del repository)\"\n  exit 1\n}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		164ABF7A78661464E4619EDE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D678BC7BE1D719BB2C34CF0 /* AppModel.swift in Sources */,
+				086CB8E57CE1B07571DE44D5 /* BackendClient.swift in Sources */,
+				D1EE640FCC0D9BC710C2370B /* CameraViews.swift in Sources */,
+				278298CAFF6CF2B6844C7868 /* CardIcon.swift in Sources */,
+				4A715A975255783BF869DD0F /* CardView.swift in Sources */,
+				9BBB3ADE117DA1A7BE8006AA /* DeviceInfo.swift in Sources */,
+				F1E45F4973001329156E370C /* EntityDetailView.swift in Sources */,
+				C5520F202EDB73DA3A31B048 /* HomeInfoViews.swift in Sources */,
+				C93A0E85F065AA2334F6E890 /* HomeView.swift in Sources */,
+				E280EF36B1D72049804EBA8A /* HomeViewShell.swift in Sources */,
+				166449E19739D225FF9E22B9 /* JSONValue.swift in Sources */,
+				AFC9C6B99A2FD22E60639D23 /* KernelBridge.swift in Sources */,
+				F8E08B20AAC9B7BB47B50279 /* KernelModels.swift in Sources */,
+				762659D8BBF03E9842B89263 /* MyHomeTVApp.swift in Sources */,
+				2F40BAF1F2A5324B63274626 /* NowPlayingViews.swift in Sources */,
+				E615F9FC3E3A4EDCEB39C741 /* OverlayViews.swift in Sources */,
+				1B2F0ABFF71CA9616BEF0E3F /* SSEParser.swift in Sources */,
+				5CBF8A58D6248C9212B7EDC1 /* SetupViews.swift in Sources */,
+				2F61AFE70585E499C15A0334 /* StatusHeaderView.swift in Sources */,
+				81E1EEA5807C0DD33316300B /* Theme.swift in Sources */,
+				294F56EE40DF31499E72459A /* Tokens.generated.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2BCAE13FC3C0EF415CCB2E78 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				980974C32E49D3DA0C527E9D /* HomeRemoteUITests.swift in Sources */,
+				814C5394D49D74A751226E67 /* HomeViewNavigationUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5CFB9FCECB6026D61D641F98 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CA06FD2E558C4478851BF7C3 /* MyHomeTVTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B9906CE8DDEBAC9A9B1DAB4E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 58066F335C17D7B94071E0DE /* MyHomeTV */;
+			targetProxy = 1AFE2129FC1090FC3756C985 /* PBXContainerItemProxy */;
+		};
+		BAE566F5C3C9A21C6D372D06 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 58066F335C17D7B94071E0DE /* MyHomeTV */;
+			targetProxy = C6A5365EDF3A13347D3CD97D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		27F1F3F9103C570A9339C0D6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.davidep01.simi.tv.tests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SIMI.app/SIMI";
+			};
+			name = Debug;
+		};
+		31F8B3EC5766D8C53C34C62C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 2.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		43AA72092F8C754B8855C915 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.davidep01.simi.tv.uitests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = MyHomeTV;
+			};
+			name = Release;
+		};
+		5F08FF5C18248A5B00A91FB0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = "";
+				INFOPLIST_FILE = MyHomeTV/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.davidep01.simi.tv;
+				PRODUCT_NAME = SIMI;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		853E228FC1F429A113678F2D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.davidep01.simi.tv.uitests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = MyHomeTV;
+			};
+			name = Debug;
+		};
+		95314061D0EF07D30D62DC6A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = "";
+				INFOPLIST_FILE = MyHomeTV/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.davidep01.simi.tv;
+				PRODUCT_NAME = SIMI;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		C1878A52B9957E929DC9CCB1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 2.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		FCF56B11BA62BB0B64EBD02A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.davidep01.simi.tv.tests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SIMI.app/SIMI";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		51F0933E656F2623343C9156 /* Build configuration list for PBXNativeTarget "MyHomeTVTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27F1F3F9103C570A9339C0D6 /* Debug */,
+				FCF56B11BA62BB0B64EBD02A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8243FAC375238C0ACEC186F2 /* Build configuration list for PBXNativeTarget "MyHomeTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				95314061D0EF07D30D62DC6A /* Debug */,
+				5F08FF5C18248A5B00A91FB0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A263E7C7DAFFFEEBEDA47B01 /* Build configuration list for PBXProject "MyHomeTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1878A52B9957E929DC9CCB1 /* Debug */,
+				31F8B3EC5766D8C53C34C62C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AC43033E44FB896FD31A0CA8 /* Build configuration list for PBXNativeTarget "MyHomeTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				853E228FC1F429A113678F2D /* Debug */,
+				43AA72092F8C754B8855C915 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6B7CDB883EDB131DE19289B8 /* Project object */;
+}

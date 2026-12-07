@@ -9,7 +9,7 @@ import { AttentionCard } from '../components/system/AttentionCard'
 import { OfflineDevicesCard } from '../components/system/OfflineDevicesCard'
 import type { SystemProblem } from '../lib/attention'
 import { configApi, kioskApi, systemApi } from '../api/backend'
-import { kioskOfflineProblems } from '../lib/kioskFleet'
+import { kioskOfflineProblems, tvosSignatureProblems } from '../lib/kioskFleet'
 import { useDashboardConfig } from '../hooks/useDashboardConfig'
 import { useOfflineReport } from '../hooks/useOfflineReport'
 import { useEntityStore } from '../store/entities'
@@ -40,7 +40,7 @@ export function StatusPage() {
 
   const { data: kioskFleet } = useQuery({ queryKey: ['kiosk-devices'], queryFn: kioskApi.devices, refetchInterval: 60_000 })
   const problems = useMemo(() => {
-    const list: SystemProblem[] = [...kioskOfflineProblems(kioskFleet?.devices ?? [])]
+    const list: SystemProblem[] = [...kioskOfflineProblems(kioskFleet?.devices ?? []), ...tvosSignatureProblems(kioskFleet?.devices ?? [])]
     if (statusError) {
       list.push({
         id: 'backend',

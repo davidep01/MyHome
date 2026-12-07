@@ -1,0 +1,44 @@
+name: "tvsign per S.I.M.I."
+description: "Firma l'app S.I.M.I. per Apple TV con un Apple Account gratuito e la rinnova prima che scada"
+# <versione di tvsign>-<revisione del pacchetto>: cambia quando cambia l'immagine o il wrapper.
+version: "1.0.2-1"
+slug: "simi_tvsign"
+url: "https://github.com/davidep01/MyHome/tree/main/ha-addon-tvsign"
+init: false
+startup: application
+boot: auto
+stage: experimental
+homeassistant: "2026.2.0"
+arch:
+  - aarch64
+  - amd64
+# La scoperta dell'Apple TV (mDNS `_remotepairing._tcp`) e l'abbinamento funzionano
+# solo sulla rete dell'host: è l'unico privilegio richiesto (come nel compose di tvsign).
+host_network: true
+webui: "http://[HOST]:[PORT:8765]/"
+# /api/livez risponde 200 finché il server gira; /api/health no (darebbe 503 durante
+# un rinnovo fallito e il watchdog riavvierebbe tvsign in loop).
+watchdog: "http://[HOST]:[PORT:8765]/api/livez"
+ports:
+  8765/tcp: 8765
+ports_description:
+  8765/tcp: "Interfaccia web di tvsign (porta fissa: tvsign ascolta sempre su 8765)"
+map:
+  - type: data
+    read_only: false
+# Sessione Apple, chiavi dei certificati e IPA stanno in /data: il backup a freddo li
+# copia coerenti. Usa backup cifrati (contengono la sessione del tuo Apple Account).
+backup: cold
+options: {}
+schema:
+  # Password dell'interfaccia (≥ 8 caratteri). Vuota = la imposti al primo accesso
+  # con il codice monouso che tvsign scrive nel log.
+  admin_password: password?
+  # Ore di anticipo del rinnovo sulla scadenza (profilo gratuito = 168 h). Vuoto = 60,
+  # modificabile anche dall'interfaccia di tvsign.
+  renew_before_hours: int(12,150)?
+  # Server anisette privato (facoltativo). Vuoto = server pubblici di plumesign.
+  anisette_url: url?
+  # Notifiche ntfy (facoltativo). Per Home Assistant usa il webhook JSON (vedi DOCS).
+  ntfy_url: url?
+  log_level: list(debug|info|warning|error)?

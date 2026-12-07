@@ -73,6 +73,19 @@
   --widget-control: rgba(255,255,255,.94);
   --widget-icon-idle:  rgba(0, 0, 0, 0.05);
   --widget-icon-ink:   rgba(29, 29, 31, 0.40);
+  /* Tessera stile Casa (contratto completo nella sezione «Tessera stile Casa»). */
+  /* Spenta = grigio traslucido più scuro del parchment (≈#e1e1e4), accesa =
+     bianco pieno: differenza di luminanza 1.31:1 anche senza colore (Casa). */
+  --tile-off-bg:        rgba(120, 120, 128, 0.16);
+  --tile-off-solid:     #e1e1e4;
+  --tile-on-bg:         rgba(255, 255, 255, 0.97);
+  --tile-primary:       #1d1d1f;
+  --tile-secondary:     #535b68;
+  --tile-tertiary:      #5a616c;
+  --tile-icon-off:      #5a616c;
+  --tile-on-primary:    #1d1d1f;
+  --tile-on-secondary:  #535b68;
+  --tile-on-tertiary:   #646b76;
   --artwork-fade-0:    rgba(255, 255, 255, 0.02);
   --artwork-fade-1:    rgba(255, 255, 255, 0.08);
   --artwork-fade-2:    rgba(255, 255, 255, 0.42);
@@ -166,6 +179,16 @@ html.dark {
   --widget-control: rgba(67,71,82,.96);
   --widget-icon-idle:  rgba(255, 255, 255, 0.07);
   --widget-icon-ink:   rgba(235, 235, 245, 0.50);
+  --tile-off-bg:        var(--widget-base);
+  --tile-off-solid:     var(--surface-elevated);
+  --tile-on-bg:         #f2f2f7;
+  --tile-primary:       #f5f5f7;
+  --tile-secondary:     #c0c7d2;
+  --tile-tertiary:      #b3bbc8;
+  --tile-icon-off:      #b3bbc8;
+  --tile-on-primary:    #1d1d1f;
+  --tile-on-secondary:  #4f5560;
+  --tile-on-tertiary:   #5a616c;
   --artwork-fade-0:    rgba(0, 0, 0, 0.02);
   --artwork-fade-1:    rgba(0, 0, 0, 0.10);
   --artwork-fade-2:    rgba(18, 18, 20, 0.48);
@@ -356,35 +379,7 @@ html.dark .kiosk-color-canvas {
 }
 .perf-lite .card-enter { animation: none; }
 
-.kiosk-layout-editing .react-grid-placeholder {
-  border-radius: 18px;
-  background: rgba(0, 102, 204, 0.16) !important;
-  border: 2px dashed rgba(0, 102, 204, 0.42);
-  opacity: 1 !important;
-}
 
-.kiosk-layout-editing .react-grid-item.react-draggable-dragging {
-  z-index: 60;
-  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.16));
-  transition: none !important;
-}
-
-.kiosk-layout-editing .react-grid-item:not(.react-draggable-dragging) {
-  transition: transform 220ms var(--spring), width 220ms var(--spring), height 220ms var(--spring);
-}
-
-.home-widget-tile {
-  container-type: inline-size;
-  min-height: 0;
-  overflow: visible;
-}
-
-/* Il contenuto non può oltrepassare la footprint assegnata dal composer. */
-.home-widget-tile > .card-enter,
-.home-widget-tile [data-widget-card] {
-  min-height: 0 !important;
-  overflow: visible;
-}
 
 /* La fila globale ha un'altezza dedicata: azzera il minimo HomeKit della card
    senza alterare le card camera grandi nelle dashboard stanza. */
@@ -457,15 +452,9 @@ html.dark .kiosk-color-canvas {
 
 /* Climate card: mode color drives the ambient tint; the target ring follows
    the requested temperature band independently from heating/cooling mode. */
-.widget-card-climate .widget-card-fill {
-  opacity: 1;
-  background: color-mix(in srgb, var(--widget-accent) 5%, var(--widget-fill));
-}
-.widget-card-climate.widget-card-active .widget-card-fill {
-  background: color-mix(in srgb, var(--widget-accent) 10%, var(--widget-fill));
-}
-.widget-card-climate .widget-card-tint { opacity: .46; }
-.widget-card-climate.widget-card-active .widget-card-tint { opacity: .72; }
+/* Clima: stessa anatomia delle altre tessere (vetro spento, superficie piena
+   accesa, contratto «Tessera stile Casa»); la tinta resta un accenno. */
+.widget-card-climate .widget-card-tint { opacity: .34; }
 .climate-target-ring {
   background: conic-gradient(
     from 210deg,
@@ -478,7 +467,6 @@ html.dark .kiosk-color-canvas {
   background: color-mix(in srgb, var(--canvas-card) 94%, transparent);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.7);
 }
-.widget-card-climate { container-type: inline-size; }
 @container (max-width: 180px) {
   .widget-card-climate[data-widget-size='XS'] .climate-xs-temperature { display: none; }
   .widget-card-climate[data-widget-size='S'] .climate-s-current,
@@ -1228,15 +1216,13 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
   isolation: isolate;
   border-radius: var(--radius-card);
   border: 1px solid var(--hairline);
-  background: var(--widget-base);
+  background: var(--tile-off-bg);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
   box-shadow: var(--glass-depth-shadow);
 }
 .widget-card-fill { border-radius: inherit; pointer-events: none; }
 .widget-card-tint { display: none; }
-.widget-card-climate .widget-card-fill,
-.widget-card-climate.widget-card-active .widget-card-fill { background: var(--widget-fill); }
 .widget-card-muted { opacity: 1; }
 .widget-card-compact .widget-card-identity { margin-top: 0; padding-top: 0; flex: 1; }
 .widget-card-identity p { overflow-wrap: anywhere; }
@@ -1247,13 +1233,6 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 .widget-card-icon { box-shadow: inset 0 1px 0 var(--glass-edge); }
 .glass { border-radius: var(--radius-card); }
 .glass[role='dialog'] { background: var(--surface-elevated); box-shadow: var(--glass-sheet-shadow); }
-.kiosk-device-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0,1fr));
-  grid-auto-rows: 38px;
-  gap: 14px;
-  align-content: start;
-}
 /* Home bento: colonne/righe da bentoLayout (src/lib/bentoHome.ts). Le righe si
    dividono l'altezza (1fr) → griglia sempre satura; con troppe card le righe
    hanno un minimo touch-friendly e la sezione scorre. Dense chiude i buchi
@@ -1265,8 +1244,6 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
   grid-auto-flow: row dense;
   gap: 14px;
 }
-.kiosk-device-grid-pairs { grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: auto; }
-.kiosk-device-grid-pairs > * { grid-column: auto; grid-row: auto !important; min-height: 142px; }
 @container (max-width: 360px) {
   .widget-card-compact > .widget-card-icon { display: none; }
   .widget-card-inline-slider { width: 100px; }
@@ -1291,23 +1268,22 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
   }
 }
 @media (max-width: 599px) {
-  .kiosk-device-grid, .kiosk-device-grid-pairs { grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; }
-  .kiosk-device-grid > * { grid-column: auto !important; grid-row: auto !important; }
   .kiosk-bento { grid-template-columns: minmax(0,1fr); grid-template-rows: none; grid-auto-rows: minmax(120px,auto); overflow-y: auto; }
   .kiosk-bento > * { grid-column: auto !important; }
 }
 .perf-lite { --glass-backdrop-blur: 0px; --glass-blur: 0px; }
-.perf-lite .widget-card-shell, .perf-lite .glass { background: var(--surface-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.perf-lite .glass { background: var(--surface-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.perf-lite .widget-card-shell { background: var(--tile-off-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass-backdrop-blur: 0px; --glass-blur: 0px; }
-  .widget-card-shell, .glass { background: var(--surface-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass { background: var(--surface-elevated); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .widget-card-shell { background: var(--tile-off-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .widget-card-shell, .glass { transition: none; }
 }
 
 /* Compact media: action and copy share the same height budget. */
-.media-card-compact-content { height: 100%; justify-content: center; padding-right: 58px; margin-top: 0; }
 .media-card-compact-control { z-index: 1; }
 .media-card-artwork > .media-card-generated-cover > span { max-height: 100%; overflow: hidden; }
 .media-card-artwork .media-card-generated-cover { background: var(--surface-elevated); }
@@ -1316,7 +1292,6 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 .group-card-horizontal > :nth-child(2) { margin-top: 0; flex: 1; }
 .group-card-mini .widget-card-power-state { display: none; }
 @container (max-width: 360px) {
-  .media-card-compact-content { width: 78%; padding-right: 52px; }
   .media-card-generated-cover > span { width: 22%; }
   .media-card-generated-cover > span > :not(:first-child) { display: none; }
   .group-card-horizontal { gap: 8px; }
@@ -1344,18 +1319,60 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 
 /* The full media cover has its own unobscured region, in every appearance. */
 .widget-card-media { --media-cover-width: 34%; }
-.media-card-cover-frame { position: absolute; left: 12px; top: 12px; bottom: 12px; width: var(--media-cover-width, 34%); display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: var(--fill-subtle); }
-.media-card-cover-image { position: absolute; width: 100%; height: 100%; object-fit: contain; transform: none; }
+.media-card-cover-frame { position: absolute; left: 12px; top: 12px; bottom: 12px; width: var(--media-cover-w, 34cqw); display: grid; place-items: center; }
+/* La copertina ha la sua proporzione (quadrata, locandina 2:3, fotogramma 16:9) in ogni orientamento. */
+.media-card-cover-art { position: relative; width: 100%; max-height: 100%; aspect-ratio: var(--media-cover-ratio, 1); overflow: hidden; border-radius: 12px; background: var(--fill-subtle); }
+.media-card-cover-image { position: absolute; width: 100%; height: 100%; object-fit: cover; transform: none; }
 .media-card-cover-loading { opacity: 0; pointer-events: none; }
-.media-card-cover-placeholder { color: var(--ink-secondary); }
 .media-card-cover-status { align-self: end; position: relative; max-width: 100%; padding: 3px 5px; font-size: 10px; background: var(--surface-elevated); color: var(--ink-secondary); }
-.widget-card-media [data-media-live-content] { width: 60%; height: 100%; justify-content: center; padding-right: 0; margin-top: 0; }
-.widget-card-media [data-media-live-content] > :first-child { min-height: 44px; padding-right: 52px; }
-.widget-card-media[data-widget-size='XS'] [data-media-live-content] > :first-child { display: none; }
-.widget-card-media[data-widget-size='XS'] [data-media-live-content] { justify-content: flex-end; padding-top: 0; padding-right: 0; }
-.widget-card-media[data-widget-size='S'] [data-media-live-content] > p:nth-of-type(1) { display: none; }
 
-.widget-card-media [data-media-live-content] > :first-child > span:last-child { min-width: 0; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---------------------------------------------------------------------------
+   Tessera «In riproduzione». Cover a sinistra (34%), testo a destra con una
+   fascia di 56px riservata al pulsante play/pausa della tessera (≥44px): il
+   testo non lo copre mai. Le righe si accendono per priorità secondo l'altezza
+   REALE della tessera (size-container del bento): titolo e dispositivo sempre,
+   avanzamento da 112px, artista/episodio da 104px, stato da 132px.
+   --------------------------------------------------------------------------- */
+.media-np {
+  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  /* Largo quanto lo spazio a destra della cover (34cqw + 12px di bordo + 12px di respiro). */
+  width: min(100%, calc(100cqw - var(--media-cover-w, 34cqw) - 36px)); height: 100%; min-width: 0; min-height: 0; margin-left: auto;
+  overflow: hidden; text-align: left;
+}
+.media-np-text { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.media-np-text > p, .media-np-progress { padding-right: 52px; }
+.media-np-status { display: none; align-items: center; gap: 6px; min-width: 0; font-size: var(--card-label-size, 12px); line-height: var(--card-label-lh, 16px); font-weight: 600; color: var(--ink-tertiary); }
+.media-np-app { min-width: 0; font-weight: 400; }
+.media-np-title { font-size: var(--card-name-size, 15px); line-height: var(--card-name-lh, 20px); font-weight: 600; color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
+.media-np-detail { display: none; font-size: var(--card-state-size, 14px); line-height: var(--card-state-lh, 20px); color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-np-where { font-size: var(--card-state-size, 14px); line-height: var(--card-state-lh, 20px); color: var(--ink-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-np-progress { display: none; }
+.media-np-players { display: flex; flex-wrap: wrap; gap: 6px; }
+.media-np-chip { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding: 0 12px; border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--ink-secondary); font-size: 13px; font-weight: 600; }
+.media-np-chip[aria-pressed='true'] { background: color-mix(in srgb, var(--action-blue) 16%, transparent); color: var(--action-blue); }
+.media-np-transport { display: flex; gap: 8px; }
+.media-np-transport button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--ink); }
+.media-np-chip:focus-visible, .media-np-transport button:focus-visible { outline: 2px solid var(--action-blue); outline-offset: 2px; }
+.media-np-mini .media-np-where { display: none; }
+.media-np-expanded { justify-content: flex-start; overflow: auto; overscroll-behavior: contain; }
+.media-np-expanded .media-np-status, .media-np-expanded .media-np-detail, .media-np-expanded .media-np-progress { display: block; }
+.media-np-expanded .media-np-status { display: flex; }
+.media-np-expanded .media-np-title { font-size: 17px; line-height: 24px; -webkit-line-clamp: 2; line-clamp: 2; }
+/* Dove l'altezza non è misurabile (contenitore solo-inline) restano le righe base. */
+@container (min-height: 104px) { .media-np-detail { display: block; } }
+@container (min-height: 150px) { .media-np-title { -webkit-line-clamp: 2; line-clamp: 2; } .media-np-text > .media-np-detail, .media-np-text > .media-np-where, .media-np-progress { padding-right: 0; } }
+@container (min-height: 112px) { .media-np-progress { display: block; } }
+@container (min-height: 132px) { .media-np-status { display: flex; } }
+/* Il nome dell'app solo se c'è larghezza: mai «In riproduzione · Strea…». */
+.media-np-app { display: none; }
+@container (min-width: 560px) { .media-np-app { display: inline; } }
+/* Segnaposto cover: icona media su superficie neutra, mai un rettangolo vuoto. */
+.media-card-cover-placeholder { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink-tertiary); }
+.media-card-cover-placeholder > svg { width: 40%; height: auto; max-width: 56px; }
+.media-card-cover-slow { position: absolute; right: 6px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-tertiary); animation: media-live-pulse 1.5s ease-in-out infinite; }
+.perf-lite .media-card-cover-slow { animation: none; }
+@media (prefers-reduced-motion: reduce) { .media-card-cover-slow { animation: none; } }
+
 
 /* Domus-inspired editor controls: one glass layer, semantic appearance, 44px touch. */
 .simi-editor-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--ink); transition: transform 120ms; }
@@ -1384,7 +1401,6 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
   .group-card > :first-child > :first-child { display:none; }
   .group-card > :first-child { gap:4px; }
 }
-.widget-card-media[data-widget-size='L'] [data-media-live-content] { padding-top:0; justify-content:flex-start; }
 
 /* Live collection pages: one card mounted, no nested backdrop blur. */
 .simi-card-pager { height:100%; min-width:0; overflow:hidden; border-radius:var(--radius-card); background:var(--widget-base); border:1px solid var(--hairline); box-shadow:var(--glass-depth-shadow); }
@@ -1404,3 +1420,191 @@ a, button, [role="button"] { -webkit-touch-callout: default; }
 html.perf-lite .simi-card-page { animation:none; }
 @media (prefers-reduced-motion:reduce) { .simi-card-page {animation:none;} }
 .simi-card-extras input[type='color'] { min-width:44px;min-height:44px;width:100%;border-radius:var(--radius-inner);cursor:pointer;background:var(--fill-subtle);border:1px solid var(--hairline); }
+
+/* ---------------------------------------------------------------------------
+   K05 · Scala tipografica della tessera, legata alla TAGLIA (non al componente).
+   Valore principale S 17/22 · M 20/28 · L–XL 24/34; nome mai < 15px; stato e
+   etichette mai < 12px (maiuscoletto solo da 12px). Pesi 300/400/600.
+   Specchio in src/design/typography.ts (`cardTypeScale`), verificato da test.
+   --------------------------------------------------------------------------- */
+.widget-card-shell {
+  --card-value-size: 20px; --card-value-lh: 28px;
+  --card-name-size: 15px;  --card-name-lh: 20px;
+  --card-state-size: 14px; --card-state-lh: 20px;
+  --card-label-size: 12px; --card-label-lh: 16px;
+}
+.widget-card-shell[data-widget-size="XS"],
+.widget-card-shell[data-widget-size="S"] { --card-value-size: 17px; --card-value-lh: 22px; }
+.widget-card-shell[data-widget-size="L"],
+.widget-card-shell[data-widget-size="XL"] {
+  --card-value-size: 24px; --card-value-lh: 34px;
+  --card-name-size: 17px;  --card-name-lh: 24px;
+  --card-state-size: 15px; --card-state-lh: 22px;
+}
+.card-value { font-size: var(--card-value-size); line-height: var(--card-value-lh); }
+.card-name  { font-size: var(--card-name-size);  line-height: var(--card-name-lh); }
+.card-state { font-size: var(--card-state-size); line-height: var(--card-state-lh); }
+.card-label { font-size: var(--card-label-size); line-height: var(--card-label-lh); }
+
+/* ---------------------------------------------------------------------------
+   Tessera stile Casa · CONTRATTO DEI TOKEN (K11)
+   Anatomia dell'app Casa: zona icona = comando, zona testo = dettaglio.
+     --tile-off-bg       superficie spenta: vetro traslucido neutro
+     --tile-on-bg        superficie accesa: piena e luminosa in ENTRAMBI i temi
+                         (quasi bianca opaca in light, #f2f2f7 in dark)
+     --tile-primary      testo principale sulla superficie spenta
+     --tile-secondary    testo secondario sulla superficie spenta
+     --tile-icon-off     glifo della tessera spenta (ink-tertiary)
+     --tile-on-primary / --tile-on-secondary / --tile-on-tertiary
+                         testo sulla superficie accesa (sempre scuro)
+     --tile-accent       colore della CATEGORIA, assegnato sulla shell
+                         (style={{'--tile-accent': accentColor}}), come
+                         widgetAccentable di WidgetKit (HIG Widgets › Rendering
+                         modes). I figli leggono SOLO queste variabili: in futuro
+                         un contenitore [data-render-mode="tinted"|"clear"|"night"]
+                         potrà sovrascriverle senza toccare i componenti.
+                         (Le modalità NON sono implementate.)
+   La superficie accesa è chiara anche in dark: dentro la tessera accesa
+   ink e colori funzionali passano alla tavolozza chiara, così testo (≥4.5:1)
+   e glifo (≥3:1) restano leggibili. Il significato non è mai solo nel colore:
+   stato scritto + glifo.
+   Off→on: solo opacity dello strato pieno (.widget-card-fill) sopra il vetro;
+   il backdrop-filter della shell non viene mai animato.
+   --------------------------------------------------------------------------- */
+.widget-card-shell { color: var(--ink); --ink-tertiary: var(--tile-tertiary); }
+.widget-card-fill { background: var(--tile-on-bg); }
+.widget-card-shell.widget-card-active:not(.widget-card-media):not(.widget-card-has-media) {
+  --ink: var(--tile-on-primary);
+  --ink-secondary: var(--tile-on-secondary);
+  --ink-tertiary: var(--tile-on-tertiary);
+  --ink-quaternary: rgba(29, 29, 31, 0.28);
+  --tile-primary: var(--tile-on-primary);
+  --tile-secondary: var(--tile-on-secondary);
+  --tile-icon-off: var(--tile-on-tertiary);
+  --widget-icon-idle: rgba(0, 0, 0, 0.05);
+  --widget-icon-ink: var(--tile-on-tertiary);
+  --widget-control: rgba(255, 255, 255, 0.94);
+  --fill-subtle: rgba(0, 0, 0, 0.045);
+  --fill-muted: rgba(0, 0, 0, 0.08);
+  --hairline: rgba(0, 0, 0, 0.08);
+  --glass-edge: rgba(255, 255, 255, 0.92);
+  /* tavolozza funzionale della superficie chiara (= valori light di :root) */
+  --offline-amber: #b45309;
+  --cold-blue: #0066cc;
+  --ok-green: #147a3a; /* 4.86:1 su #f2f2f7 (#15803d sarebbe 4.49) */
+  --alert-orange: #c2410c;
+  --danger-red: #dc2626;
+  --hot-red: #dc2626;
+  --state-water: #0891b2;
+  --action-blue: #0066cc;
+  --switch-thumb: #fff;
+}
+/* Light, tessera SPENTA (grigio ≈#e1e1e4): i colori funzionali scendono di un
+   gradino per restare ≥4.5:1 come testo (es. «Riscalda» 5.6, «Aperta» 5.4). */
+html:not(.dark) .widget-card-shell:not(.widget-card-active) {
+  --offline-amber: #92400e;
+  --cold-blue: #0059b3;
+  --ok-green: #126b33;
+  --alert-orange: #9a3412;
+  --danger-red: #b91c1c;
+  --hot-red: #b91c1c;
+  --state-water: #155e75;
+}
+/* Copertine e live camera: la superficie è l'immagine, nessun riempimento. */
+.widget-card-shell.widget-card-has-media .widget-card-fill,
+.widget-card-shell.widget-card-media .widget-card-fill { background: var(--widget-fill); }
+
+/* Contenitore di misura: dove la cella ha un'altezza definita (griglie kiosk),
+   la tessera è un size-container e il contenuto si adatta anche all'ALTEZZA
+   reale (K05). Altrove resta inline-size: niente collasso in righe auto. */
+:where(.kiosk-bento, .camera-monitoring-row) .widget-card-shell {
+  container-type: size;
+}
+/* Nel bento la cella decide l'altezza (righe 1fr): il minimo per taglia della
+   shell (M = 136px) la farebbe sbordare nel gap sotto righe di ~120px. Il
+   contenuto si adatta all'altezza con le query qui sotto. */
+.kiosk-bento [data-widget-card] { min-height: 0 !important; }
+
+/* ---------------------------------------------------------------------------
+   K11 · Icona-pulsante della tessera: è il comando (toggle), come in Casa.
+   Hit area 44×44 (HIG Buttons/Toggles), acceso = riempimento + anello del
+   colore della categoria, spento = glifo ink-tertiary su vetro neutro.
+   Niente ombra: l'anello è un bordo.
+   --------------------------------------------------------------------------- */
+.widget-card-icon-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  flex: none; min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0;
+  border-radius: var(--radius-pill); cursor: pointer;
+  background: var(--widget-icon-idle); color: var(--tile-icon-off);
+  border: 2px solid transparent;
+  transition: transform var(--dur) var(--spring);
+  touch-action: manipulation;
+}
+.widget-card-icon-btn.is-on {
+  background: color-mix(in srgb, var(--tile-accent) 18%, transparent);
+  border-color: var(--tile-accent);
+  color: var(--tile-accent);
+}
+.widget-card-icon-btn:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.95); }
+.widget-card-icon-btn:disabled { opacity: .45; cursor: default; }
+.widget-card-icon-btn[aria-disabled="true"] { cursor: not-allowed; }
+.widget-card-icon-btn:focus-visible { outline: 3px solid var(--action-blue); outline-offset: 2px; }
+.widget-card-hold-hint {
+  font-size: var(--card-label-size); line-height: var(--card-label-lh); font-weight: 600;
+  color: var(--ink-secondary);
+}
+@media (prefers-reduced-motion: reduce) { .widget-card-icon-btn { transition: none; } }
+html.perf-lite .widget-card-icon-btn { transition: none; }
+
+/* Comando in volo (fase `sent`): anello di attività sull'icona-pulsante.
+   Solo transform (rotate); in reduced-motion/perf-lite resta un arco statico. */
+.widget-card-icon-btn.is-sending:disabled { opacity: 1; cursor: progress; }
+.widget-card-sending-ring {
+  position: absolute; inset: -4px; border-radius: 999px; pointer-events: none;
+  border: 2px solid color-mix(in srgb, var(--tile-accent) 25%, transparent);
+  border-top-color: var(--tile-accent);
+  animation: widget-sending-spin 900ms linear infinite;
+}
+@keyframes widget-sending-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .widget-card-sending-ring { animation: none; } }
+html.perf-lite .widget-card-sending-ring { animation: none; }
+
+/* Riga di disponibilità («Non raggiungibile da 3 h»): glifo + testo, mai solo colore. */
+.widget-card-availability { display: flex; min-width: 0; align-items: center; gap: 4px; color: var(--ink-secondary); }
+.widget-card-availability > svg { flex: none; }
+
+/* ---------------------------------------------------------------------------
+   K05 · Altezza reale della tessera (solo nei size-container sopra).
+   Tessera bassa → scala della taglia inferiore; tessera alta → superiore.
+   Clima: in tessera bassa resta la temperatura attuale grande + obiettivo
+   piccolo; −/+ compaiono solo se c'è altezza per un bersaglio di 44px.
+   --------------------------------------------------------------------------- */
+@container (max-height: 84px) {
+  .widget-card-body { --card-value-size: 17px; --card-value-lh: 22px; }
+}
+@container (min-height: 150px) {
+  .widget-card-shell[data-widget-size="S"] .widget-card-body { --card-value-size: 20px; --card-value-lh: 28px; }
+}
+.climate-target-inline { display: none; }
+@container (max-height: 112px) {
+  .climate-medium .climate-metric-label,
+  .climate-medium .climate-setpoint { display: none; }
+  .climate-medium .climate-target-inline { display: block; }
+  .climate-medium .climate-compact-values { align-items: baseline; }
+}
+@container (max-height: 232px) {
+  .climate-large .climate-large-footer,
+  .climate-large .climate-large-modes { display: none; }
+  .climate-large .climate-large-body { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-height: 170px) {
+  .climate-large .climate-large-body > div { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+}
+@container (max-height: 112px) {
+  .climate-large .climate-setpoint { display: none; }
+  .climate-large .climate-target-inline { display: block; }
+}
+@container (max-height: 72px) {
+  .climate-wide .climate-current-line { display: none; }
+}
+.simi-card-extras:empty { display:none; } /* D10: niente linea che separa il nulla */

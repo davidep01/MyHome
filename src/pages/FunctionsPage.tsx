@@ -1,3 +1,4 @@
+import { HomeViewSettingsCard } from '../components/settings/HomeViewSettingsCard'
 import { HOUSE_CONSUMPTION_ID } from '../lib/statusBarEnergy'
 import { faceImageBudgetError } from '../../backend/src/lib/face-limits'
 import { useId, useMemo, useState } from 'react'
@@ -62,7 +63,7 @@ export function FunctionsPage() {
       <AdminSections sections={FUNCTION_SECTIONS} active={section} onSelect={select} />
       <p className="text-sm text-[var(--ink-secondary)]">{FUNCTION_SECTIONS.find((item) => item.id === section)?.description}</p>
       <div hidden={section !== 'preferences'}><div className="grid grid-cols-1 gap-5 xl:grid-cols-2"><PreferencesCard /><IntegrationsCard gemini={status?.integrations.gemini} openweather={status?.integrations.openweather} pending={statusPending} error={statusError} /></div></div>
-      <div hidden={section !== 'display'}><div className="grid grid-cols-1 gap-5 xl:grid-cols-2"><ThemeCard /><KioskCard /></div></div>
+      <div hidden={section !== 'display'}><div className="grid grid-cols-1 gap-5 xl:grid-cols-2"><ThemeCard /><KioskCard /><HomeViewSettingsCard /></div></div>
       <div hidden={section !== 'doorbells'}><DoorbellsCard /></div>
       <div hidden={section !== 'alerts'}><div className="grid grid-cols-1 gap-5 xl:grid-cols-2"><SoundsCard /><EmergencyCard /></div></div>
     </div>

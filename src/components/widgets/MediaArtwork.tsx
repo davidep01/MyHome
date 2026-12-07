@@ -1,56 +1,67 @@
-import { useEffect, useRef, useState, type ElementType } from 'react'
+import { useEffect, useMemo, useReducer, type ElementType } from 'react'
 import { haApi } from '../../api/backend'
-import { mediaArtworkRevision, mediaArtworkSources } from '../../lib/mediaArtwork'
+import { artworkInitialState, artworkPendingUrl, artworkReduce } from '../../lib/artworkLoader'
+import { nowPlayingKind } from '../../lib/nowPlaying'
+import { mediaContentKey, mediaContentRevision, mediaCoverSources } from '../../lib/mediaArtwork'
 
-/** Cover stays visible during replacement; failed sources fall through and retry without reloading HA. */
-export function MediaArtwork({ entityId, attributes, playing, title, Icon }: {
+/**
+ * Copertina «In riproduzione». Al cambio di contenuto la vecchia immagine sparisce
+ * SUBITO (segnaposto con icona); le risposte tardive del contenuto precedente sono
+ * scartate dalla macchina a stati `artworkLoader`; nessun refresh periodico.
+ * L'icona dell'app non è mai usata come copertina.
+ */
+export function MediaArtwork({ entityId, attributes, title, Icon }: {
   entityId: string
   attributes?: Record<string, unknown>
-  playing: boolean
+  /** Titolo corrente (testo alternativo dell'immagine). */
   title: string
   Icon: ElementType
+  /** Non più usato: la cover non si rinfresca a tempo. Resta per compatibilità con i chiamanti. */
+  playing?: boolean
 }) {
-  const root = useRef<HTMLDivElement>(null)
-  const [refresh, setRefresh] = useState(0)
-  const [failure, setFailure] = useState<{ key: string; urls: string[] }>({ key: '', urls: [] })
-  const [loaded, setLoaded] = useState<{ url: string; title: string; revision: string } | null>(null)
-  const sources = mediaArtworkSources(attributes)
-  const revision = mediaArtworkRevision(attributes) ?? 'cover'
-  const key = `${revision}-${refresh}`
-  const failed = failure.key === key ? failure.urls : []
-  const source = sources.find((url) => !failed.includes(url))
-  const url = source ? haApi.imageUrl(source, entityId, key) : undefined
-  const failedAll = sources.length > 0 && !source
+  const contentKey = useMemo(() => mediaContentKey(entityId, attributes), [entityId, attributes])
+  const sources = useMemo(() => mediaCoverSources(attributes), [attributes])
+  const sourcesKey = sources.join('\n')
+  const revision = useMemo(() => mediaContentRevision(contentKey), [contentKey])
+  const kind = nowPlayingKind(attributes ?? {})
+  const ratio = kind === 'movie' || kind === 'episode' ? '2 / 3' : kind === 'channel' ? '16 / 9' : '1'
+  const [state, dispatch] = useReducer(artworkReduce, undefined, artworkInitialState)
 
   useEffect(() => {
-    if (!playing && failure.urls.length === 0) return
-    const timer = window.setInterval(() => {
-      // Skip refresh outside the viewport and while the browser tab is hidden.
-      const rect = root.current?.getBoundingClientRect()
-      if (document.hidden || !rect || rect.bottom <= 0 || rect.top >= window.innerHeight) return
-      setRefresh(Math.floor(Date.now() / 30_000))
-    }, 30_000)
+    dispatch({ type: 'content', contentKey, sources: sourcesKey ? sourcesKey.split('\n') : [], now: Date.now() })
+  }, [contentKey, sourcesKey])
+
+  useEffect(() => {
+    if (state.phase !== 'loading') return
+    const timer = window.setInterval(() => dispatch({ type: 'tick', now: Date.now() }), 250)
     return () => clearInterval(timer)
-  }, [playing, failure.urls.length])
+  }, [state.phase, state.contentKey, state.index])
 
-  useEffect(() => {
-    if (!source || !url || loaded?.url === url) return
-    // A hanging image must not permanently suppress other advertised covers.
-    const timeout = window.setTimeout(() => {
-      setFailure((previous) => ({ key, urls: [...(previous.key === key ? previous.urls : []), source] }))
-    }, 10_000)
-    return () => clearTimeout(timeout)
-  }, [source, url, key, loaded?.url])
+  // Derivato in render: nessun fotogramma con la cover del contenuto precedente.
+  const current = state.contentKey === contentKey
+  const shownUrl = current ? state.shownUrl : null
+  const pendingUrl = current ? artworkPendingUrl(state) : null
+  const slow = current && state.slow && !shownUrl
 
-  const fail = () => {
-    if (source) setFailure((previous) => ({ key, urls: [...(previous.key === key ? previous.urls : []), source] }))
-  }
-
-  return <div ref={root} className="media-card-artwork absolute inset-0" data-media-cover-style data-media-cover-source={loaded ? 'provided' : 'missing'}>
-    <div className="media-card-cover-frame">
-      {loaded ? <img src={loaded.url} alt={`Copertina: ${loaded.title}`} className="media-card-cover-image" /> : <div className="media-card-cover-placeholder" aria-label="Copertina non disponibile"><Icon size={28} aria-hidden="true" /></div>}
-      {url && url !== loaded?.url && <img key={url} src={url} alt="" aria-hidden="true" className="media-card-cover-image media-card-cover-loading" onLoad={() => setLoaded({ url, title, revision })} onError={fail} />}
-      {(failedAll || (loaded && (!source || loaded.revision !== revision))) && <span className="media-card-cover-status">{loaded ? 'Ultima copertina' : 'Cover non disponibile'}</span>}
+  return <div className="media-card-artwork absolute inset-0" data-media-cover-style data-media-cover-source={shownUrl ? 'provided' : 'missing'}>
+    <div className="media-card-cover-frame" style={{ ['--media-cover-ratio' as string]: ratio }}>
+      <div className="media-card-cover-art">
+        {shownUrl
+          ? <img src={haApi.imageUrl(shownUrl, entityId, revision)} alt={`Copertina: ${title}`} className="media-card-cover-image" />
+          : <div className="media-card-cover-placeholder" aria-label="Copertina non disponibile"><Icon aria-hidden="true" /></div>}
+        {pendingUrl && (
+          <img
+            key={`${contentKey}\n${pendingUrl}`}
+            src={haApi.imageUrl(pendingUrl, entityId, revision)}
+            alt=""
+            aria-hidden="true"
+            className="media-card-cover-image media-card-cover-loading"
+            onLoad={() => dispatch({ type: 'loaded', contentKey, url: pendingUrl })}
+            onError={() => dispatch({ type: 'failed', contentKey, url: pendingUrl, now: Date.now() })}
+          />
+        )}
+        {slow && <span className="media-card-cover-slow" aria-hidden="true" />}
+      </div>
     </div>
   </div>
 }

@@ -19,6 +19,7 @@ Non configurare uno solo dei due campi.
 - `admin_token`: codice per l'accesso completo alla regia.
 - `kiosk_token`: codice distinto, limitato al pannello kiosk.
 - `openweather_key`, `gemini_key`: integrazioni opzionali.
+- `tvsign_url`: indirizzo dell'add-on tvsign (app Apple TV), di solito `http://172.30.32.1:8765`. Serve solo al monitoraggio in Sistema e al sensore di Home Assistant; vuoto = non usato. Vedi `docs/tvos/README.md`.
 
 Gemini Vision è inoltre **opt-in** nella pagina Funzioni. Se lo attivi, a una
 suonata reale verificata MyHome invia a Google Gemini lo snapshot della camera

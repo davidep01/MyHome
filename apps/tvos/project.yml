@@ -1,0 +1,88 @@
+# Progetto Xcode dell'app S.I.M.I. per Apple TV.
+# Il .xcodeproj si rigenera con:  cd apps/tvos && xcodegen generate
+# (lo fa anche scripts/build-ipa.sh). Fonte di verità = questo file.
+name: MyHomeTV
+options:
+  bundleIdPrefix: io.github.davidep01
+  deploymentTarget:
+    tvOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # Versione = quella mostrata in Sistema → Tablet a muro e su tvsign.
+    # build-ipa.sh le sovrascrive (MARKETING_VERSION da package.json, build da timestamp).
+    MARKETING_VERSION: "2.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    # Il kernel si genera con node: lo script deve poter leggere il repository.
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    TARGETED_DEVICE_FAMILY: "3"
+targets:
+  MyHomeTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: MyHomeTV
+        excludes:
+          - "Generated/**"
+    settings:
+      base:
+        # Identità STABILE: cambiarla farebbe perdere preferenze e dati all'aggiornamento.
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.davidep01.simi.tv
+        PRODUCT_NAME: SIMI
+        INFOPLIST_FILE: MyHomeTV/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME: ""
+    preBuildScripts:
+      - name: Kernel S.I.M.I.
+        basedOnDependencyAnalysis: false
+        shell: /bin/sh
+        script: |
+          # Lo stesso codice TypeScript del kiosk, impacchettato per JavaScriptCore.
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          cd "$SRCROOT/../.." || exit 1
+          node scripts/build-tvos-kernel.mjs "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH" || {
+            echo "error: impossibile generare il kernel S.I.M.I. (serve node e npm install nella radice del repository)"
+            exit 1
+          }
+  MyHomeTVTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources:
+      - path: MyHomeTVTests
+    dependencies:
+      - target: MyHomeTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.davidep01.simi.tv.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/SIMI.app/SIMI"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  # Prove col telecomando (XCUIRemote): focus, camera a schermo intero, ritorno.
+  # Servono un backend S.I.M.I. di prova già configurato nell'app (vedi docs/tvos/README.md).
+  MyHomeTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources:
+      - path: MyHomeTVUITests
+    dependencies:
+      - target: MyHomeTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.davidep01.simi.tv.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MyHomeTV
+schemes:
+  MyHomeTV:
+    build:
+      targets:
+        MyHomeTV: all
+        MyHomeTVTests: [test]
+        MyHomeTVUITests: [test]
+    test:
+      targets:
+        - MyHomeTVTests
+        - MyHomeTVUITests

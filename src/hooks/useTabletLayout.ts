@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { layoutApi, type TabletDashboardLayout, type TabletLayoutPatch } from '../api/backend'
+import { useQuery } from '@tanstack/react-query'
+import { layoutApi, type TabletDashboardLayout } from '../api/backend'
 
 import { clearTabletLayoutCache, layoutCacheEpoch, readCachedLayout, temporaryLayoutFailure, writeCachedLayout } from '../lib/tabletLayoutCache'
 import { ApiError } from '../api/backend'
@@ -27,21 +27,14 @@ export function useTabletLayout(dashboardId = 'home') {
     queryKey: ['tablet-layout', dashboardId],
     queryFn: () => fetchLayoutWithFallback(dashboardId),
     staleTime: 2000,
-    refetchInterval: 6000,
-    refetchIntervalInBackground: true,
+    // Rete di sicurezza: la config arriva via SSE (useConfigSync invalida
+    // 'tablet-layout' su 'config' e su 'ready', quindi anche a ogni riconnessione
+    // di EventSource, che si riconnette da solo). Il poll copre solo SSE bloccato
+    // in silenzio; in background (documento nascosto) non serve: al ritorno
+    // refetchOnWindowFocus riallinea.
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-  })
-}
-
-export function useSaveTabletLayout(dashboardId = 'home') {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (patch: TabletLayoutPatch) => layoutApi.update(dashboardId, patch),
-    onSuccess: (layout) => {
-      writeCachedLayout(dashboardId, layout)
-      qc.setQueryData(['tablet-layout', dashboardId], layout)
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['tablet-layout', dashboardId] }),
   })
 }

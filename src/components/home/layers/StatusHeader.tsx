@@ -1,5 +1,5 @@
 import { readStorage, writeStorage, removeStorage } from '../../../lib/browserStorage'
-import { AlertTriangle, CarFront, HousePlug, LoaderCircle, ShieldAlert, ShieldCheck, Thermometer, Video, VideoOff, Zap } from 'lucide-react'
+import { AlertTriangle, CarFront, Clock3, HousePlug, LoaderCircle, ShieldAlert, ShieldCheck, Thermometer, Video, Zap } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { HassEntity } from 'home-assistant-js-websocket'
 import { useClock } from '../../../hooks/useClock'
@@ -10,10 +10,12 @@ import { cn } from '../../../lib/utils'
 import type { HomeChip } from '../../../hooks/useComposedHome'
 import { WeatherIcon } from '../../weather/WeatherIcon'
 import { NotificationBell } from '../../notifications/NotificationCenter'
+import { useInHomeViewShell } from '../../homeview/homeViewContext'
 import { externalTemperatureFromEntities, indoorClimateTemperatureSources } from '../../../lib/dashboardSelection'
 import { HOUSE_CONSUMPTION_ID, energyWindowAt, formatPowerKw, isEnergyRisk, powerInKw, totalPowerInKw, wallboxMode } from '../../../lib/statusBarEnergy'
 import { ALARM_STATE_LABELS, isArmed } from '../../../lib/alarm'
 import { GlassSheet } from '../../glass/GlassSheet'
+import { useStaleLabel } from '../../widgets/utils/staleData'
 import { DetailLoader } from '../../contextual/DetailLoader'
 import { DetailBoundary } from '../../contextual/DetailBoundary'
 import {
@@ -54,10 +56,12 @@ export function StatusHeader({
   cameraRowVisible?: boolean
   onCameraRowToggle?: () => void
 }) {
+  const inHomeViewShell = useInHomeViewShell()
   const { time, date, now } = useClock()
   const { greeting } = useTimeOfDay()
   const { data: weather } = useCurrentWeather()
   const entities = useEntityStore((s) => s.entities)
+  const staleLabel = useStaleLabel()
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [wallboxOpen, setWallboxOpen] = useState(false)
@@ -81,6 +85,7 @@ export function StatusHeader({
     }
   }
 
+  const visibleAlerts = inHomeViewShell ? alerts.filter((chip) => chip.severity === 'danger') : alerts
   const indoorSources = useMemo(() => indoorClimateTemperatureSources(entities), [entities])
   const indoorTemperature = indoorSources.length > 0
     ? indoorSources.reduce((sum, source) => sum + source.value, 0) / indoorSources.length
@@ -121,8 +126,8 @@ export function StatusHeader({
   }, [energyRisk, energyWindow, totalPowerKw])
 
   return (
-    <header className="min-w-0 shrink-0 space-y-3.5">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between sm:gap-5">
+    <header className="min-w-0 shrink-0 space-y-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-4">
         <button
           type="button"
@@ -132,19 +137,19 @@ export function StatusHeader({
           aria-label={onClockTap ? 'Apri la timeline di oggi' : 'Ora e data correnti'}
         >
           <div className="flex min-w-0 items-baseline gap-2.5 sm:gap-3">
-            <span className="shrink-0 text-[clamp(46px,15vw,56px)] font-light leading-none text-[#1d1d1f] tabular-nums dark:text-white">{time}</span>
-            <span className="min-w-0 text-sm capitalize leading-snug text-black/45 dark:text-white/48 sm:text-base">{date}</span>
+            <span className="shrink-0 text-[clamp(24px,4vw,36px)] font-light leading-none text-[var(--ink)] tabular-nums">{time}</span>
+            <span className="min-w-0 text-sm capitalize leading-snug text-[var(--ink-secondary)] sm:text-base">{date}</span>
           </div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          {!inHomeViewShell && <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p className="break-words text-xl font-semibold leading-tight text-[#1d1d1f] dark:text-white">
               {contextTitle ?? `${greeting}${userName ? `, ${userName}` : ''}`}
             </p>
-          </div>
+          </div>}
         </button>
         </div>
 
         <div
-          className="flex min-h-14 max-w-full flex-wrap items-center gap-y-2 rounded-[18px] border border-black/[0.07] bg-white/65 shadow-sm backdrop-blur-xl dark:border-white/[0.10] dark:bg-white/[0.07]"
+          className="flex min-h-14 max-w-full flex-wrap items-center gap-y-2 rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--fill-subtle)]"
           aria-label="Stato temperature, energia e notifiche"
         >
           <StatusTemperature
@@ -158,12 +163,13 @@ export function StatusHeader({
               <button
                 type="button"
                 onClick={onCameraRowToggle}
-                className="flex h-12 w-12 shrink-0 items-center justify-center text-black/50 transition hover:bg-black/[0.05] active:scale-95 dark:text-white/65 dark:hover:bg-white/[0.08]"
+                // Icona + testo (D8c): un'icona barrata da sola non si capisce.
+                className={cn('flex min-h-11 shrink-0 items-center gap-1.5 rounded-[12px] px-3 text-[13px] font-semibold text-[var(--ink-secondary)] transition active:scale-95', cameraRowVisible && 'bg-[var(--fill-muted)] text-[var(--ink)]')}
                 aria-label={cameraRowVisible ? 'Nascondi la fila videocamere' : 'Mostra la fila videocamere'}
                 aria-pressed={cameraRowVisible}
-                title={cameraRowVisible ? 'Nascondi videocamere' : 'Mostra videocamere'}
               >
-                {cameraRowVisible ? <Video size={18} aria-hidden="true" /> : <VideoOff size={18} aria-hidden="true" />}
+                <Video size={18} aria-hidden="true" />
+                <span>Videocamere</span>
               </button>
             </>
           )}
@@ -174,8 +180,11 @@ export function StatusHeader({
             icon={<Thermometer size={18} className="text-orange-500" aria-hidden="true" />}
             onClick={() => setIndoorOpen(true)}
           />
-          <span className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.12]" aria-hidden="true" />
-          <StatusPower value={totalPower} risk={energyRisk} onClick={() => setEnergyOpen(true)} />
+          {/* Niente chip «CASA —»: senza un consumo reale il chip non compare (D8c). */}
+          {totalPower && <>
+            <span className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.12]" aria-hidden="true" />
+            <StatusPower value={totalPower} risk={energyRisk} onClick={() => setEnergyOpen(true)} />
+          </>}
           {wallboxVisual !== 'hidden' && (
             <>
               <span className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.12]" aria-hidden="true" />
@@ -194,22 +203,35 @@ export function StatusHeader({
               />
             </>
           )}
-          <span className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.12]" aria-hidden="true" />
-          <NotificationBell allowDismiss={false} variant="statusBar" />
+          {/* Nella shell HomeView le notifiche stanno nel Centro di controllo (badge su «Controlli»): niente doppione. */}
+          {!inHomeViewShell && (
+            <>
+              <span className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.12]" aria-hidden="true" />
+              <NotificationBell allowDismiss={false} variant="statusBar" />
+            </>
+          )}
         </div>
       </div>
 
-      {alerts.length > 0 && (
+      {/* Una sola indicazione per schermata: qui il testo, sulle tessere-misura solo il glifo. */}
+      {staleLabel && (
+        <p role="status" className="flex min-h-6 items-center gap-1.5 text-[13px] font-normal text-[var(--ink-secondary)]">
+          <Clock3 size={14} className="shrink-0" aria-hidden="true" />
+          <span>Valori non aggiornati · {staleLabel}</span>
+        </p>
+      )}
+      {visibleAlerts.length > 0 && (
         <div className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          {alerts.map((chip) => (
+          {visibleAlerts.map((chip) => (
             <div
               key={chip.id}
               className={cn(
                 'flex min-h-11 w-full max-w-full min-w-0 items-center gap-1.5 rounded-[22px] pl-4 text-[13px] font-semibold transition sm:w-auto sm:text-sm',
                 chip.action ? 'pr-1.5' : 'pr-4',
-                chip.severity === 'danger' ? 'bg-red-500/12 text-[#dc2626]'
-                  : chip.severity === 'warn' ? 'bg-orange-500/12 text-[#c2410c]'
-                    : 'bg-black/[0.06] text-black/55',
+                // Testo ≥4.5:1 sulla tinta in entrambi i temi (D6).
+                chip.severity === 'danger' ? 'bg-red-500/12 text-red-800 dark:text-red-300'
+                  : chip.severity === 'warn' ? 'bg-orange-500/12 text-orange-800 dark:text-orange-300'
+                    : 'bg-[var(--fill-muted)] text-[var(--ink-secondary)]',
               )}
             >
               <button type="button" onClick={() => onAlertTap(chip)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left leading-tight active:scale-[0.98]">
@@ -316,7 +338,7 @@ function AlarmStatus({ entities, onClick }: { entities: HassEntity[]; onClick: (
     <button
       type="button"
       onClick={onClick}
-      className="flex h-full w-[58px] shrink-0 items-center justify-center transition hover:bg-black/[0.05] active:scale-95 dark:hover:bg-white/[0.08]"
+      className="flex h-full min-h-11 w-[58px] shrink-0 items-center justify-center transition hover:bg-black/[0.05] active:scale-95 dark:hover:bg-white/[0.08]"
       aria-label={`Allarme ${label}: apri controlli`}
       title={`Allarme · ${label}`}
     >
@@ -349,7 +371,7 @@ function IndoorTemperatureDetail({
     <div className="space-y-4 pb-1">
       <div className="flex items-center justify-between rounded-[18px] bg-orange-500/10 px-5 py-4 dark:bg-orange-400/12">
         <span>
-          <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-black/40 dark:text-white/42">Media</span>
+          <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-tertiary)]">Media</span>
           <span className="mt-1 block text-sm text-black/50 dark:text-white/52">{sources.length} {sources.length === 1 ? 'clima disponibile' : 'climi disponibili'}</span>
         </span>
         <span className="text-4xl font-semibold tabular-nums text-orange-600 dark:text-orange-300">{formatTemperature(average)}</span>
@@ -363,7 +385,7 @@ function IndoorTemperatureDetail({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-[#1d1d1f] dark:text-white">{source.label}</span>
-                <span className="block truncate text-[11px] text-black/35 dark:text-white/38">{source.entityId}</span>
+                <span className="block truncate text-xs text-[var(--ink-tertiary)]">{source.entityId}</span>
               </span>
               <span className="shrink-0 text-xl font-semibold tabular-nums text-[#1d1d1f] dark:text-white">{formatTemperature(source.value)}</span>
             </div>
@@ -374,7 +396,7 @@ function IndoorTemperatureDetail({
           Nessun climate sta riportando una temperatura interna.
         </p>
       )}
-      <p className="px-1 text-[11px] leading-relaxed text-black/38 dark:text-white/40">
+      <p className="px-1 text-xs leading-relaxed text-[var(--ink-tertiary)]">
         La media usa esclusivamente l’attributo “temperatura corrente” dei climate disponibili. Ogni variazione ricevuta da Home Assistant aggiorna subito valori e media.
       </p>
     </div>
@@ -386,7 +408,7 @@ function StatusPower({ value, risk, onClick }: { value: string | null; risk: boo
     <button
       type="button"
       onClick={onClick}
-      className="flex h-full min-w-[102px] items-center gap-2 px-3 text-left transition hover:bg-black/[0.05] active:scale-[0.98] dark:hover:bg-white/[0.08]"
+      className="flex h-full min-h-11 min-w-[102px] items-center gap-2 px-3 text-left transition hover:bg-black/[0.05] active:scale-[0.98] dark:hover:bg-white/[0.08]"
       aria-label={`Apri consumo totale casa e auto: ${value ?? 'non disponibile'}`}
       title={risk ? 'Consumo vicino al limite disponibile' : 'Apri andamento consumi'}
     >
@@ -394,7 +416,7 @@ function StatusPower({ value, risk, onClick }: { value: string | null; risk: boo
         <HousePlug size={19} aria-hidden="true" />
       </span>
       <span className="min-w-0">
-        <span className="block text-[9px] font-bold uppercase tracking-[0.1em] text-black/35 dark:text-white/38">Casa</span>
+        <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-tertiary)]">Casa</span>
         <span className="block whitespace-nowrap text-[16px] font-semibold leading-none tabular-nums text-[#1d1d1f] dark:text-white">{value ?? '—'}</span>
       </span>
     </button>
@@ -407,7 +429,7 @@ function WallboxStatus({ mode, onClick }: { mode: 'connected' | 'charging'; onCl
     <button
       type="button"
       onClick={onClick}
-      className="flex h-full w-[58px] shrink-0 items-center justify-center"
+      className="flex h-full min-h-11 w-[58px] shrink-0 items-center justify-center"
       aria-label={charging ? 'Auto elettrica in carica: apri dettagli wallbox' : 'Auto elettrica collegata: apri dettagli wallbox'}
       title={charging ? 'Ricarica in corso' : 'Auto elettrica collegata'}
     >
@@ -437,7 +459,7 @@ function StatusTemperature({ label, value, icon, onClick }: { label: string; val
   const content = <>
       <span className="flex h-8 w-8 shrink-0 items-center justify-center">{icon}</span>
       <span className="min-w-0">
-        <span className="block text-[9px] font-bold uppercase tracking-[0.1em] text-black/35 dark:text-white/38">{label}</span>
+        <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-tertiary)]">{label}</span>
         <span className="block text-[19px] font-semibold leading-none tabular-nums text-[#1d1d1f] dark:text-white">{formatTemperature(value)}</span>
       </span>
     </>
@@ -445,7 +467,7 @@ function StatusTemperature({ label, value, icon, onClick }: { label: string; val
     <button
       type="button"
       onClick={onClick}
-      className="flex h-full min-w-[108px] items-center gap-2 px-3.5 text-left transition hover:bg-black/[0.05] active:scale-[0.98] dark:hover:bg-white/[0.08]"
+      className="flex h-full min-h-11 min-w-[108px] items-center gap-2 px-3.5 text-left transition hover:bg-black/[0.05] active:scale-[0.98] dark:hover:bg-white/[0.08]"
       aria-label={`Apri dettaglio temperatura ${label.toLowerCase()}: ${formatTemperature(value)}`}
     >
       {content}

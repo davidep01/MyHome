@@ -224,7 +224,7 @@ export function ClimateDetail({ entity }: { entity: HassEntity }) {
             style={visual.isOn ? { background: tokens.accent.blue } : undefined}
           >
             Accendi
-            <span className="text-[10px] font-semibold opacity-75">{getHvacModeLabel(onMode)}</span>
+            <span className="text-xs font-semibold">{getHvacModeLabel(onMode)}</span>
           </button>
           <button
             type="button"

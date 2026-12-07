@@ -86,7 +86,7 @@ export function GroupCard({ group, size = 'M', className }: { group: EntityGroup
           : presentationType === 'switch' ? widgetTones.ok
             : widgetTones.light
   const accent = anyActive ? activeTone.bg : widgetTones.neutral.bg
-  const iconColor = anyActive ? activeTone.color : 'var(--widget-icon-ink)'
+  const iconColor = anyActive ? activeTone.color : 'var(--ink-tertiary)'
   const missing = total - availableMembers.length
   const status = error
     ?? (pending ? 'Invio comando…'
@@ -119,29 +119,38 @@ export function GroupCard({ group, size = 'M', className }: { group: EntityGroup
       aria-busy={pending}
     >
       <div className="flex items-start justify-between gap-3">
-        <div
-          className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', anyActive && 'ai-active')}
-          style={{ background: accent }}
-          aria-hidden="true"
-        >
-          {!group.icon && presentationType === 'light'
+        {/* Anatomia di Casa (K11): l'icona È il comando on/off — niente switch
+            dentro la tessera; colore della categoria, lo stesso del dettaglio. */}
+        {(() => {
+          const glyph = !group.icon && presentationType === 'light'
             ? <AnimLightbulb size={20} style={{ color: iconColor }} />
-            : <DynamicIcon name={group.icon} fallback={Layers} size={20} style={{ color: iconColor }} />}
-        </div>
+            : <DynamicIcon name={group.icon} fallback={Layers} size={20} style={{ color: iconColor }} />
+          if (capability?.kind === 'switch' && !capability.holdToActivate) {
+            return (
+              <button
+                type="button"
+                aria-pressed={anyActive}
+                aria-label={`${actionLabel} ${group.label}`}
+                disabled={pending || availableMembers.length === 0}
+                onClick={(event) => { event.stopPropagation(); run() }}
+                className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--action-blue)] disabled:cursor-not-allowed disabled:opacity-40', anyActive && 'ai-active')}
+                style={{ background: accent, border: `2px solid ${anyActive ? activeTone.color : 'transparent'}` }}
+              >
+                {glyph}
+              </button>
+            )
+          }
+          return (
+            <div
+              className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', anyActive && 'ai-active')}
+              style={{ background: accent }}
+              aria-hidden="true"
+            >
+              {glyph}
+            </div>
+          )
+        })()}
 
-        {capability?.kind === 'switch' && !capability.holdToActivate && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={anyActive}
-            aria-label={`${actionLabel} ${group.label}`}
-            disabled={pending || availableMembers.length === 0}
-            onClick={(event) => { event.stopPropagation(); run() }}
-            className={cn('lg-toggle shrink-0 border-0 p-0 disabled:cursor-not-allowed disabled:opacity-40', anyActive && 'on')}
-          >
-            <span className="lg-toggle-knob" aria-hidden="true" />
-          </button>
-        )}
         {!compact && capability?.kind === 'switch' && capability.holdToActivate && (
           <HoldDangerAction
             active={anyActive}

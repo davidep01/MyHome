@@ -8,10 +8,13 @@ import { useEntityStore } from '../../store/entities'
 import { useEntityPlatforms } from '../../hooks/useEntityPlatforms'
 import { ALARM_STATE_LABELS, alarmTone, availableArmModes, isArmed } from '../../lib/alarm'
 import { cn } from '../../lib/utils'
+import { useGuestMode } from '../../hooks/useGuestMode'
+import { GuestSensitiveButton } from '../controls/GuestSensitiveButton'
 
 const BYPASS_LABEL: Record<string, string> = { Never: 'Mai', Faulted: 'Se aperto', Always: 'Sempre' }
 
 export function AlarmDetail({ entity }: { entity: HassEntity }) {
+  const guest = useGuestMode()
   const { call } = useHAService()
   const { light, medium } = useHaptic()
   const { feedbackClass, actionFailed } = useActionFeedback()
@@ -164,7 +167,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
       {/* Code entry: numeric keypad when requested by HA, secure text otherwise. */}
       {needsCode && (
         <div className="rounded-[16px] bg-black/[0.04] p-4">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-black/35">Codice</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-tertiary)]">Codice</p>
           {codeFormatNumber ? (
             <>
               <div
@@ -210,7 +213,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
       {/* Per-sensor bypass (e.g. Ring): set an open sensor to "Se aperto" to arm anyway */}
       {bypassSelects.length > 0 && (
         <div className="rounded-[16px] bg-black/[0.04] p-4">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-black/35">Bypass sensori</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-tertiary)]">Bypass sensori</p>
           <div className="space-y-2.5">
             {bypassSelects.map((s) => {
               const opts = (s.attributes?.options as string[] | undefined) ?? []
@@ -220,7 +223,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[#1d1d1f]">{sensorName(s)}</p>
                     {open && (
-                      <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600">
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-orange-600">
                         <DoorOpen size={12} /> Aperto ora
                       </span>
                     )}
@@ -239,7 +242,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
                         disabled={busy || s.state === o}
                         aria-pressed={s.state === o}
                         className={cn(
-                          'min-h-[44px] rounded-full px-2.5 py-1 text-[11px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066cc] disabled:cursor-not-allowed',
+                          'min-h-[44px] rounded-full px-2.5 py-1 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066cc] disabled:cursor-not-allowed',
                           s.state === o ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-black/45 hover:text-black/70',
                         )}
                       >
@@ -251,7 +254,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
               )
             })}
           </div>
-          <p className="mt-3 text-[11px] leading-snug text-black/40">
+          <p className="mt-3 text-xs leading-snug text-[var(--ink-tertiary)]">
             “Se aperto” inserisce ignorando il sensore solo se è aperto al momento. “Sempre” lo esclude del tutto.
           </p>
         </div>
@@ -259,7 +262,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
 
       {/* Mode buttons */}
       <div className="rounded-[16px] bg-black/[0.04] p-4">
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-black/35">Modalità</p>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--ink-tertiary)]">Modalità</p>
 
         {bypassSelects.length > 0 && (
           <button
@@ -281,7 +284,9 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
         )}
 
         <div className="grid grid-cols-2 gap-2">
-          <button
+          {guest ? <GuestSensitiveButton label="Disinserisci allarme" className="col-span-2"
+            disabled={busy || !armed || (needsCodeToDisarm && !code)}
+            onAction={() => void send('alarm_disarm', 'disarmed')} /> : <button
             type="button"
             onClick={() => void send('alarm_disarm', 'disarmed')}
             disabled={busy || !armed || (needsCodeToDisarm && !code)}
@@ -292,7 +297,7 @@ export function AlarmDetail({ entity }: { entity: HassEntity }) {
             )}
           >
             {busyAction === 'alarm_disarm' ? 'Disinserimento…' : 'Disinserisci'}
-          </button>
+          </button>}
           {modes.map((m) => (
             <button
               type="button"

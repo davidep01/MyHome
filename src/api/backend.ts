@@ -50,7 +50,7 @@ export async function request<T>(
       window.dispatchEvent(new Event('myhome:auth-required'))
     }
     const payload = await res.json().catch(() => null) as { error?: unknown; action?: unknown } | null
-    const detail = typeof payload?.error === 'string' ? payload.error : `Errore ${res.status}`
+    const detail = typeof payload?.error === 'string' ? payload.error : res.status >= 500 ? 'Il server non risponde · riprova' : 'Richiesta non riuscita · riprova'
     const action = typeof payload?.action === 'string' ? ` ${payload.action}` : ''
     throw new ApiError(`${detail}${action}`, res.status)
   }
@@ -171,6 +171,8 @@ export interface KnownFace {
 
 export interface KioskSettings {
   wakeEntityId?: string
+  /** input_boolean che attiva la modalità ospiti (ADR §5.2). */
+  guestModeEntityId?: string
   homeMode?: 'composer' | 'grid'
   /** Profilo prestazioni del tablet: qualità piena, bilanciato (auto) o risparmio. */
   perfProfile?: 'quality' | 'balanced' | 'saver'
@@ -227,6 +229,58 @@ export interface HomeWidget {
   entityIds?: string[]
 }
 
+/**
+ * Configurazione «Home View» (ADR docs/HOMEVIEW_ADR_2026-12-07.md §2): quadranti,
+ * preferiti stabili per stanza, aspetto dei widget. Vive in `HomeConfig.homeView`,
+ * scritta solo da `PUT /api/layout/home` con `layoutVersion` (CAS).
+ */
+/** Span bento della tessera preferita: S 1×1, M 2×1, L 2×2. */
+export type FavoriteSize = 'S' | 'M' | 'L'
+export interface HomeFavorite {
+  /** entityId oppure `group:<id>` */
+  id: string
+  size: FavoriteSize
+}
+export type FaceKind = 'homeModular' | 'modular' | 'clock' | 'photos' | 'weather' | 'calendar' | 'homeCamera'
+export type ModularWidget = 'clock' | 'weather' | 'calendar' | 'waste' | 'energy' | 'timer' | 'media' | `sensor:${string}`
+export interface FaceConfig {
+  id: string
+  kind: FaceKind
+  /** Solo `clock`. */
+  style?: 'analog' | 'digital'
+  /** Solo `homeModular`: id dei preferiti mostrati, max 6. */
+  slots?: string[]
+  /** Solo `modular`: max 4 widget, un solo quadrante Modular per casa. */
+  widgets?: ModularWidget[]
+  /** Solo `homeCamera`: max 9 videocamere. */
+  cameraIds?: string[]
+}
+/** Aspetto dei widget (HIG Widgets › Rendering modes): auto = chiaro/scuro full-color. */
+export type TileAppearance = 'auto' | 'clear' | 'tinted'
+/** Tinte ammesse per l'aspetto «Tinta» (D3): mai rosso/arancio/verde, riservati agli stati. */
+export type TileTint = 'blue' | 'graphite' | 'sage' | 'sand' | 'lavender'
+export interface HomeViewDevicePrefs {
+  faceIds?: string[]
+  startFaceId?: string
+  appearance?: TileAppearance
+  tint?: TileTint
+}
+export interface HomeViewConfig {
+  /** Ordine = ordine dentro la sezione della stanza. Non cambia mai da solo. */
+  favorites: HomeFavorite[]
+  /** areaId | '_other' */
+  sectionOrder?: string[]
+  /** Max 8 (indicatore di pagina). */
+  faces: FaceConfig[]
+  appearance?: TileAppearance
+  tint?: TileTint
+  night?: 'auto' | 'off'
+  nearSeconds?: number
+  returnToFaceSeconds?: number
+  /** Preferenze per schermo, chiave = deviceId della flotta; max 12. */
+  devices?: Record<string, HomeViewDevicePrefs>
+}
+
 export interface HomeConfig {
   widgets: HomeWidget[]
   order?: string[]
@@ -235,6 +289,8 @@ export interface HomeConfig {
   updatedAt?: string
   updatedBy?: 'desktop' | 'tablet' | 'migration' | 'system'
   lastValidPositions?: Record<string, { x: number; y: number; w: number; h: number }>
+  /** Home View (schema 4). Assente = non ancora migrata: il primo kiosk scrive il seme. */
+  homeView?: HomeViewConfig
 }
 
 export interface DoorbellSettings {
@@ -311,7 +367,9 @@ export interface DashboardPosition {
 export interface TabletDashboardLayout {
   solarProductionEntityId?: string
   haGeneration?: string
-  schemaVersion: 3
+  schemaVersion: 3 | 4
+  /** Home View (schema 4); assente = non ancora migrata. */
+  homeView?: HomeViewConfig
   dashboardId: string
   widgets: HomeWidget[]
   layout: {
@@ -336,27 +394,12 @@ export interface TabletDashboardLayout {
   source?: 'backend' | 'cache'
 }
 
-export interface TabletLayoutPatch {
-  layoutVersion: number
-  /** Full new widget set when adding/removing/resizing; omit for a plain reorder. */
-  widgets?: HomeWidget[]
-  items: Record<string, DashboardPosition>
-  order?: string[]
-}
-
 export const layoutApi = {
   get: (dashboardId = 'home') =>
     request<TabletDashboardLayout>(`/layout/${encodeURIComponent(dashboardId)}`, {
       headers: { 'X-MyHome-Client': 'tablet' },
     }),
-  update: (dashboardId: string, data: TabletLayoutPatch) =>
-    request<TabletDashboardLayout>(`/layout/${encodeURIComponent(dashboardId)}`, {
-      method: 'PUT',
-      // In authenticated deployments the signed session decides the role.
-      // The desktop hint only keeps local auth-disabled development editable.
-      headers: { 'X-MyHome-Client': 'desktop' },
-      body: JSON.stringify(data),
-    }),
+
 }
 
 // ── Rooms ───────────────────────────────────────────────────────────────────
@@ -534,6 +577,17 @@ export interface KioskHeartbeatPayload {
   nativeAudio?: boolean
   audioChannel?: 'initializing' | 'ready' | 'needs-interaction' | 'error'
   audioPlaying?: boolean
+  /** 'tvos' = app nativa Apple TV (vedi docs/tvos/README.md). */
+  platform?: 'web' | 'tvos'
+  appVersion?: string
+  appBuild?: string
+  osVersion?: string
+  model?: string
+  /** Scadenza della firma dell'app Apple TV (profilo di un Apple ID gratuito), ISO. */
+  signatureExpiresAt?: string
+  /** Emissione di quel profilo: l'ultimo rinnovo o deploy riuscito, ISO. */
+  signedAt?: string
+  connection?: 'stream' | 'poll'
 }
 
 /** Esito dell'ultimo comando remoto, riferito dal tablet stesso. */
@@ -637,6 +691,8 @@ export interface HomeRevisionSummary {
   widgetsMoved: number
   widgetsResized: number
   reordered: boolean
+  /** Home View (schema 4) modificata in questa revisione. */
+  homeViewChanged?: boolean
 }
 
 export interface HomeRevisionMeta {

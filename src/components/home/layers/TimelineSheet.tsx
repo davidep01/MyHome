@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, History, Lock, ShieldCheck, User, Zap } from 'lucide-react'
 import { GlassSheet } from '../../glass/GlassSheet'
@@ -6,6 +6,8 @@ import { haApi } from '../../../api/backend'
 import { useDoorbellEvents } from '../../../store/doorbellEvents'
 import { stateLabel } from '../../widgets/utils/stateLabel'
 import { cn } from '../../../lib/utils'
+import { dayLabel } from '../../../lib/dayLabel'
+import { useGuestMode } from '../../../hooks/useGuestMode'
 
 interface TimelineItem {
   key: string
@@ -14,6 +16,7 @@ interface TimelineItem {
   title: string
   detail: string
   tone: 'neutral' | 'warn' | 'ok'
+  day: string
 }
 
 const DOMAIN_ICON: Record<string, React.ElementType> = {
@@ -29,8 +32,13 @@ const DOMAIN_ICON: Record<string, React.ElementType> = {
  * sull'orologio dell'header.
  */
 export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const guest = useGuestMode()
+  return guest ? null : <PersonalTimelineSheet open={open} onClose={onClose} />
+}
+
+function PersonalTimelineSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const doorbell = useDoorbellEvents((s) => s.events)
-  const { data: logbook, isLoading } = useQuery({
+  const { data: logbook, isLoading, dataUpdatedAt } = useQuery({
     queryKey: ['ha-logbook'],
     enabled: open,
     staleTime: 60_000,
@@ -38,6 +46,7 @@ export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () =>
   })
 
   const items = useMemo<TimelineItem[]>(() => {
+    const nowMs = dataUpdatedAt || Date.parse(logbook?.[0]?.when ?? '') || 0
     const list: TimelineItem[] = []
     for (const entry of logbook ?? []) {
       const when = entry.when ? Date.parse(entry.when) : NaN
@@ -46,6 +55,7 @@ export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () =>
       list.push({
         key: `${entry.entity_id}-${when}`,
         when,
+        day: dayLabel(when, nowMs),
         icon: DOMAIN_ICON[domain] ?? History,
         title: entry.name ?? entry.entity_id,
         detail: entry.state ? stateLabel(entry.state) : entry.message ?? '',
@@ -59,6 +69,7 @@ export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () =>
       list.push({
         key: `doorbell-${event.id}`,
         when,
+        day: dayLabel(when, nowMs),
         icon: Bell,
         title: event.doorbellName,
         detail: event.type === 'press' ? 'Campanello suonato' : event.message ?? event.type,
@@ -66,7 +77,7 @@ export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () =>
       })
     }
     return list.sort((a, b) => b.when - a.when).slice(0, 60)
-  }, [logbook, doorbell])
+  }, [logbook, doorbell, dataUpdatedAt])
 
   return (
     <GlassSheet open={open} onClose={onClose} title="Oggi a casa" side="center">
@@ -75,8 +86,13 @@ export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () =>
         {!isLoading && items.length === 0 && (
           <p className="py-8 text-center text-sm text-black/35">Nessun evento nelle ultime 24 ore.</p>
         )}
-        {items.map((item) => (
-          <div key={item.key} className="flex min-h-[52px] items-center gap-3 rounded-[12px] bg-black/[0.04] px-3 py-2">
+        {items.map((item, index) => {
+          const day = item.day
+          const showDay = index === 0 || day !== items[index - 1].day
+          return (
+          <Fragment key={item.key}>
+            {showDay && <h3 className="px-1 pb-0.5 pt-2 text-[13px] font-semibold text-[var(--ink-secondary)]">{day}</h3>}
+          <div className="flex min-h-[52px] items-center gap-3 rounded-[12px] bg-black/[0.04] px-3 py-2">
             <div className={cn(
               'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
               item.tone === 'warn' ? 'bg-orange-500/14 text-[#c2410c]' : item.tone === 'ok' ? 'bg-green-500/12 text-green-700' : 'bg-black/[0.06] text-black/50',
@@ -91,7 +107,9 @@ export function TimelineSheet({ open, onClose }: { open: boolean; onClose: () =>
               {new Date(item.when).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
-        ))}
+          </Fragment>
+          )
+        })}
       </div>
     </GlassSheet>
   )

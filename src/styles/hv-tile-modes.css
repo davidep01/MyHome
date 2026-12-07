@@ -1,0 +1,97 @@
+/* Palette condivisa col generatore tvOS. Foto/video non vengono mai filtrati. */
+:root {
+  --hv-mode-primary: #1d1d1f;
+  --hv-mode-secondary: #4a4a50;
+  --hv-mode-clear-bg: #e8e8ec;
+  --hv-tint-blue-accent: #0059ad;
+  --hv-tint-blue-bg: #dae8f7;
+  --hv-tint-graphite-accent: #41434b;
+  --hv-tint-graphite-bg: #e1e2e7;
+  --hv-tint-sage-accent: #445e52;
+  --hv-tint-sage-bg: #dee9e2;
+  --hv-tint-sand-accent: #70583c;
+  --hv-tint-sand-bg: #eee5d9;
+  --hv-tint-lavender-accent: #645078;
+  --hv-tint-lavender-bg: #e9e1f1;
+  --hv-night-primary: #ff887f;
+  --hv-night-secondary: #d66b64;
+  --hv-night-bg: #000000;
+}
+html.dark {
+  --hv-mode-primary: #f5f5f7;
+  --hv-mode-secondary: #c4c4cc;
+  --hv-mode-clear-bg: #28282d;
+  --hv-tint-blue-accent: #85baff;
+  --hv-tint-blue-bg: #1b2b40;
+  --hv-tint-graphite-accent: #c4c6cf;
+  --hv-tint-graphite-bg: #292a30;
+  --hv-tint-sage-accent: #adcfbc;
+  --hv-tint-sage-bg: #23332b;
+  --hv-tint-sand-accent: #ddc5a5;
+  --hv-tint-sand-bg: #352c22;
+  --hv-tint-lavender-accent: #cbb2e3;
+  --hv-tint-lavender-bg: #30263b;
+}
+[data-tint='blue'] { --hv-accent: var(--hv-tint-blue-accent); --hv-tint-bg: var(--hv-tint-blue-bg); }
+[data-tint='graphite'] { --hv-accent: var(--hv-tint-graphite-accent); --hv-tint-bg: var(--hv-tint-graphite-bg); }
+[data-tint='sage'] { --hv-accent: var(--hv-tint-sage-accent); --hv-tint-bg: var(--hv-tint-sage-bg); }
+[data-tint='sand'] { --hv-accent: var(--hv-tint-sand-accent); --hv-tint-bg: var(--hv-tint-sand-bg); }
+[data-tint='lavender'] { --hv-accent: var(--hv-tint-lavender-accent); --hv-tint-bg: var(--hv-tint-lavender-bg); }
+
+[data-tile-appearance='clear'], [data-tile-appearance='tinted'] {
+  --hv-tile-primary: var(--hv-mode-primary);
+  --hv-tile-secondary: var(--hv-mode-secondary);
+  --hv-tile-bg: var(--hv-mode-clear-bg);
+  --hv-tile-accent: var(--hv-mode-primary);
+}
+[data-tile-appearance='tinted'] { --hv-tile-bg: var(--hv-tint-bg); --hv-tile-accent: var(--hv-accent); }
+
+/* !important solo sui gruppi: la categoria assegna l'accento inline alla shell. */
+:is([data-tile-appearance='clear'], [data-tile-appearance='tinted'], [data-render-mode='night']) .widget-card-shell {
+  --tile-accent: var(--hv-tile-accent) !important;
+  --tile-primary: var(--hv-tile-primary) !important;
+  --tile-secondary: var(--hv-tile-secondary) !important;
+  --tile-icon-off: var(--hv-tile-secondary) !important;
+  --tile-on-primary: var(--hv-tile-primary);
+  --tile-on-secondary: var(--hv-tile-secondary);
+  --tile-on-tertiary: var(--hv-tile-secondary);
+  --tile-on-bg: var(--hv-tile-bg) !important;
+  --tile-off-bg: var(--hv-tile-bg) !important;
+  --ink: var(--hv-tile-primary) !important;
+  --ink-secondary: var(--hv-tile-secondary) !important;
+  --ink-tertiary: var(--hv-tile-secondary) !important;
+  --hot-red: var(--hv-tile-accent) !important;
+  --cold-blue: var(--hv-tile-accent) !important;
+  --danger-red: var(--hv-tile-accent) !important;
+  --ok-green: var(--hv-tile-accent) !important;
+  --alert-orange: var(--hv-tile-accent) !important;
+  --offline-amber: var(--hv-tile-accent) !important;
+  --action-blue: var(--hv-tile-accent) !important;
+  background: var(--hv-tile-bg);
+}
+:is([data-tile-appearance='clear'], [data-tile-appearance='tinted'], [data-render-mode='night']) .widget-card-tint { display: none; }
+[data-tile-appearance='clear'] .widget-card-shell { background: color-mix(in srgb, var(--hv-tile-bg) 85%, transparent); }
+html.perf-lite [data-tile-appearance='clear'] .widget-card-shell { background: var(--hv-tile-bg); }
+@media (prefers-reduced-transparency: reduce) { [data-tile-appearance='clear'] .widget-card-shell { background: var(--hv-tile-bg); } }
+
+[data-render-mode='night'] {
+  --hv-tile-primary: var(--hv-night-primary);
+  --hv-tile-secondary: var(--hv-night-secondary);
+  --hv-tile-accent: var(--hv-night-primary);
+  --hv-tile-bg: transparent;
+  --ink: var(--hv-night-primary);
+  --ink-secondary: var(--hv-night-secondary);
+  --ink-tertiary: var(--hv-night-secondary);
+  --hairline-strong: var(--hv-night-secondary);
+  --action-blue: var(--hv-night-primary);
+  color: var(--hv-night-primary);
+  background: var(--hv-night-bg);
+}
+[data-render-mode='night'] .widget-card-shell { border-color: transparent; backdrop-filter: none; }
+[data-render-mode='night'] .widget-card-shell *,
+[data-render-mode='night'] .hv-weather-icon * { animation: none !important; }
+[data-render-mode='night'] .hv-weather-icon * { color: var(--hv-night-primary); }
+[data-render-mode='night'] .widget-card-has-media img,
+[data-render-mode='night'] .widget-card-media img,
+[data-render-mode='night'] .widget-card-media video { display: none; }
+[data-render-mode='night'] .hv-pill, [data-render-mode='night'] .hv-icon-button { background: transparent; }

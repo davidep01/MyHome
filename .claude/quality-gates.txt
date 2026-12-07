@@ -1,0 +1,5 @@
+# Quality gate di MyHome (CLAUDE.md §0 e §11) — eseguiti da ~/.claude/scripts/quality-gates.sh
+npm run lint --silent
+npm test --silent
+npm run --prefix backend typecheck --silent
+npm run build:all --silent

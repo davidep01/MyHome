@@ -32,3 +32,8 @@ backend/data/kiosk-devices.json
 
 # Local visual-test artifacts
 output/
+
+# App Apple TV: kernel JS rigenerato a ogni build (scripts/build-tvos-kernel.mjs), build Xcode
+apps/tvos/MyHomeTV/Generated/
+apps/tvos/build/
+apps/tvos/**/xcuserdata/

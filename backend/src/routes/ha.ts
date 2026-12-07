@@ -10,6 +10,7 @@ import { normalizeHAHlsPath, normalizeHAHlsStreamUrl, normalizeHAMediaPath } fro
 import { OutboundRequestError, fetchWithLimits } from '../lib/request-safety.js'
 import { cacheHARegistry, getCachedHARegistry, type RegistryPayload } from '../lib/ha-registry-cache.js'
 import { ByteLru } from '../lib/lru.js'
+import { CameraSnapshotCache } from '../lib/camera-snapshot-cache.js'
 import { isCriticalAction, recordCriticalAction } from '../lib/audit-log.js'
 import { advertisedArtworkSources } from '../lib/ha-media.js'
 import { recordServiceError } from '../lib/service-health.js'
@@ -82,6 +83,8 @@ const IMAGE_REVISION = /^[a-z0-9_-]{1,64}$/i
 // Cache media (§16): copertine/artwork esterni riusati da tutti i client —
 // N kiosk non diventano N fetch verso l'esterno, con memoria prevedibile.
 const externalImageCache = new ByteLru({ maxEntries: 120, maxTotalBytes: 24 * 1_024 * 1_024, ttlMs: 6 * 60 * 60 * 1_000 })
+
+const cameraSnapshots = new CameraSnapshotCache()
 
 function imageCacheKey(source: string, revision?: string): string {
   return revision ? `${source}\u0000${revision}` : source
@@ -156,6 +159,31 @@ function forwardResponse(res: Response) {
 function imageContentType(response: Response): string | null {
   const value = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase() ?? ''
   return SAFE_IMAGE_TYPES.has(value) ? value : null
+}
+
+/** Legge il corpo fino a `max` byte; null se lo supera o è vuoto. */
+async function readCapped(response: Response, max: number): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get('Content-Length'))
+  if (Number.isFinite(declared) && declared > max) {
+    await response.body?.cancel().catch(() => undefined)
+    return null
+  }
+  if (!response.body) return null
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > max) { await reader.cancel().catch(() => undefined); return null }
+    chunks.push(value)
+  }
+  if (total === 0) return null
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength }
+  return out
 }
 
 function imageResponse(body: BodyInit | null, contentType: string, status = 200): Response {
@@ -476,8 +504,32 @@ haRouter.post('/doorbell-test', adminOnly, async (c) => {
 haRouter.get('/camera-proxy/:entityId', async (c) => {
   const entityId = c.req.param('entityId')
   if (!ENTITY_ID.test(entityId) || !entityId.startsWith('camera.')) return c.json({ error: 'Videocamera non valida' }, 400)
-  const res = await proxyHA(`/api/camera_proxy/${encodeURIComponent(entityId)}`)
-  return forwardResponse(res)
+  // Un solo fotogramma ogni 10 s per entità, condiviso fra tutti i client:
+  // HA (e le camere a batteria) non vedono più il polling di ogni riquadro.
+  const outcome = await cameraSnapshots.get(entityId, async () => {
+    const res = await proxyHA(`/api/camera_proxy/${encodeURIComponent(entityId)}`)
+    const contentType = imageContentType(res)
+    if (!res.ok || !contentType) {
+      await res.body?.cancel().catch(() => undefined)
+      return { ok: false, status: res.ok ? 502 : res.status }
+    }
+    const bytes = await readCapped(res, MAX_PROXY_IMAGE_BYTES)
+    return bytes ? { ok: true, status: 200, bytes, contentType } : { ok: false, status: 502 }
+  })
+  if (!outcome.ok) return c.json({ error: 'Fotogramma videocamera non disponibile' }, outcome.status === 404 ? 404 : 502)
+  const { entry } = outcome
+  const body = new ArrayBuffer(entry.bytes.byteLength)
+  new Uint8Array(body).set(entry.bytes)
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Content-Type': entry.contentType,
+      'X-Content-Type-Options': 'nosniff',
+      // Mai cache nel client: la freschezza la decide il server (10 s).
+      'Cache-Control': 'no-store',
+      'X-Snapshot-At': new Date(entry.at).toISOString(),
+    },
+  })
 })
 
 // Live MJPEG stream (continuous multipart) — usable directly as an <img> src.
@@ -572,13 +624,27 @@ haRouter.get('/image', async (c) => {
   }
 
   if (internalPath) {
+    // Con una revisione (contenuto) i byte sono condivisi fra tutti i client:
+    // una cover = una fetch verso HA, indipendentemente dal numero di kiosk.
+    const internalKey = revision ? imageCacheKey(`ha:${internalPath}`, revision) : null
+    const hit = internalKey ? externalImageCache.get(internalKey) : null
+    if (hit) {
+      const body = new ArrayBuffer(hit.bytes.byteLength)
+      new Uint8Array(body).set(hit.bytes)
+      return imageResponse(body, hit.contentType)
+    }
     const response = await proxyHA(internalPath, { headers: { Accept: 'image/jpeg,image/png,image/gif,image/webp,image/avif' } })
     const contentType = imageContentType(response)
     if (!response.ok || !contentType) {
       await response.body?.cancel().catch(() => undefined)
       return c.json({ error: 'Immagine Home Assistant non disponibile' }, 502)
     }
-    return imageResponse(response.body, contentType)
+    const bytes = await readCapped(response, MAX_PROXY_IMAGE_BYTES)
+    if (!bytes) return c.json({ error: 'Immagine Home Assistant non valida o troppo grande' }, 502)
+    if (internalKey) externalImageCache.set(internalKey, { bytes, contentType })
+    const body = new ArrayBuffer(bytes.byteLength)
+    new Uint8Array(body).set(bytes)
+    return imageResponse(body, contentType)
   }
 
   // Do not expose a general-purpose authenticated URL fetcher. A public cover

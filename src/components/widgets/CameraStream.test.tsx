@@ -6,6 +6,10 @@ const harness = vi.hoisted(() => ({ effects: [] as Array<() => unknown>, values:
 const api = vi.hoisted(() => ({ cameraCapabilities: vi.fn(), cameraWebRtcConfig: vi.fn(), cameraWebRtcOffer: vi.fn(), cameraWebRtcClose: vi.fn(), cameraWebRtcCandidate: vi.fn(), cameraWebRtcEventsUrl: vi.fn(() => '/events'), cameraHlsUrl: vi.fn() }))
 vi.mock('react', () => ({
   useEffect: (effect: () => unknown) => harness.effects.push(effect),
+  useContext: () => null,
+  createContext: (value: unknown) => ({ value }),
+  useMemo: (factory: () => unknown) => factory(),
+  useReducer: (_reducer: unknown, arg: unknown, init?: (value: unknown) => unknown) => [init ? init(arg) : arg, () => {}],
   useRef: (initial: unknown) => ({ current: harness.refIndex++ === 0 ? harness.video : initial }),
   useState: (initial: unknown) => { const index = harness.stateIndex++; harness.values[index] = initial; return [initial, (next: unknown) => { harness.values[index] = typeof next === 'function' ? next(harness.values[index]) : next }] },
 }))

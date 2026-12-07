@@ -2,7 +2,7 @@ import type { AppConfig, HomeConfig, HomeWidget, WidgetSize, WidgetType } from '
 
 export type HomePosition = { x: number; y: number; w: number; h: number }
 
-export const HOME_SCHEMA_VERSION = 3
+export const HOME_SCHEMA_VERSION = 4
 export const HOME_DASHBOARD_ID = 'home'
 export const HOME_COLS = 3
 export const HOME_ROW_HEIGHT = 38
@@ -283,6 +283,8 @@ export function normalizeHomeConfig(home?: HomeConfig): HomeConfig {
     ...(home?.lastValidPositions
       ? { lastValidPositions: normalizeHomePositions(ordered, home.lastValidPositions) }
       : {}),
+    // Già validato da `validateHomeView` al momento della scrittura: qui si conserva soltanto.
+    ...(home?.homeView ? { homeView: home.homeView } : {}),
   }
 }
 
@@ -329,6 +331,8 @@ export function tabletHomeLayout(config: AppConfig) {
     layoutVersion: home.layoutVersion ?? 1,
     updatedAt: home.updatedAt ?? new Date(0).toISOString(),
     updatedBy: home.updatedBy ?? 'migration',
+    // Assente = Home View non ancora migrata (il primo kiosk scrive il seme).
+    ...(home.homeView ? { homeView: home.homeView } : {}),
     solarProductionEntityId: config.solarProductionEntityId,
     userName: config.userName,
     dashboardName: config.dashboardName,

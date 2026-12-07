@@ -50,6 +50,10 @@ export interface WidgetCardBaseProps {
   isUnavailable?: boolean
   isOffline?: boolean
   isUnknown?: boolean
+  /** Riga di stato della tessera muta («Non raggiungibile da 3 h»), da `availabilityLabel`. */
+  unavailableLabel?: string | null
+  /** Comando della zona icona da mostrare (disattivato, aria-disabled) quando la tessera è muta. */
+  unavailableCommand?: ReactNode
   /** A service command is in flight; keeps the card visible while disabling controls. */
   isPending?: boolean
   isEditing?: boolean

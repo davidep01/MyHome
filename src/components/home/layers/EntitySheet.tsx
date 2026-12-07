@@ -1,3 +1,4 @@
+import { plural } from '../../../lib/plural'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Search } from 'lucide-react'
 import { GlassSheet } from '../../glass/GlassSheet'
@@ -64,7 +65,7 @@ function EntitySheetContent({ target, overrides, onClose }: {
           <option value="all">Tutti</option><option value="available">Disponibili</option><option value="unavailable">Non disponibili</option>
         </select>
       </div>
-      <p className="mb-3 text-sm text-[var(--ink-secondary)]" aria-live="polite">{filtered.length ? `${filtered.length} dispositivi` : 'Nessun dispositivo corrisponde alla ricerca'}</p>
+      <p className="mb-3 text-sm text-[var(--ink-secondary)]" aria-live="polite">{filtered.length ? plural(filtered.length, 'dispositivo', 'dispositivi') : 'Nessun dispositivo corrisponde alla ricerca'}</p>
       <div className="grid w-full grid-flow-row-dense auto-rows-[38px] grid-cols-1 gap-3.5 sm:grid-cols-3">
         {visible.map((entityId, index) => {
           const size = resolveEnabledCardSize('M', overrides?.[entityId])

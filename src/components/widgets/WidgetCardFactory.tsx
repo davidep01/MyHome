@@ -1,13 +1,18 @@
+import { useGuestMode } from '../../hooks/useGuestMode'
+import { useGuestCommandConfirmation } from '../../hooks/useGuestCommandConfirmation'
 import { SlideToUnlock } from './SlideToUnlock'
 import { useTimerPresentation } from '../../hooks/useTimerPresentation'
 import { controlRange, snapControlValue } from '../../lib/controlRange'
 import { DeviceCardExtras, type CardCommand } from './DeviceCardExtras'
 import { lightCanDim, supportsCardFeature } from '../../lib/cardCapabilities'
 import { fanControls, fanPercentage, humidityTarget, humidityRange } from '../../lib/airControls'
-import { performEntityAction } from '../../lib/entityActions'
-import { ChevronDown, ChevronUp, Home, Minus, Pause, Play, Plus, Square } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { isCommandBusy, performEntityAction } from '../../lib/entityActions'
+import { commandPresentation, useCardCommand } from './utils/commandStatus'
+import { ChevronDown, ChevronUp, CircleHelp, Home, Minus, Pause, Play, Plus, Square } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RoomEntity } from '../../api/backend'
+import { useSharedNow } from '../../hooks/useSharedNow'
+import { availabilityLabel } from '../../lib/cardAvailability'
 import { useHAEntity } from '../../hooks/useHAEntity'
 import { useHAService } from '../../hooks/useHAService'
 import { useHaptic } from '../../hooks/useHaptic'
@@ -19,10 +24,11 @@ import { useEntityStore } from '../../store/entities'
 import { useUIStore } from '../../store/ui'
 import {
   WidgetCardControlButton, WidgetCardHoldButton, WidgetCardIcon, WidgetCardIdentity,
-  WidgetCardShell, WidgetCardSlider, WidgetCardToggle,
+  WidgetCardShell, WidgetCardSlider, WidgetCardIconButton, WidgetCardHoldIconButton,
 } from './WidgetCardBase'
 import { CameraStream } from './CameraStream'
 import { mapEntityToWidgetCard } from './utils/mapEntityToWidgetCard'
+import { useStaleLabel } from './utils/staleData'
 import { numericState } from './utils/formatWidgetValue'
 import type { WidgetVisualSize } from './types'
 import { HoldDangerAction } from '../controls/HoldDangerAction'
@@ -78,6 +84,8 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
     return { ...mapping, Icon: lucideIcon(effectiveRoomEntity.icon) ?? mapping.Icon }
   }, [entity, effectiveRoomEntity])
   const { call } = useHAService()
+  const guest = useGuestMode()
+  const { confirm, confirmation } = useGuestCommandConfirmation()
   const { light, medium, heavy } = useHaptic()
   const { feedbackClass, actionFailed } = useActionFeedback()
   const setOptimisticState = useEntityStore((s) => s.setOptimisticState)
@@ -85,14 +93,38 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
   const setSelectedEntity = useUIStore((s) => s.setSelectedEntity)
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  // Suggerimento temporaneo sulla riga di stato (cancello a impulso: tap breve / comando inviato).
+  const [hint, setHint] = useState<string | null>(null)
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (hintTimer.current) clearTimeout(hintTimer.current) }, [])
+  const showHint = (text: string) => {
+    if (hintTimer.current) clearTimeout(hintTimer.current)
+    setHint(text)
+    hintTimer.current = setTimeout(() => setHint(null), 2500)
+  }
   const busyRef = useRef(false)
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (errorTimer.current) clearTimeout(errorTimer.current) }, [])
   const brightnessOriginRef = useRef<{ state: string; brightness?: number } | null>(null)
 
   const domain = serviceDomain(entityId)
-  const unavailable = mapped.isUnavailable
+  // `unknown`: HA non conosce il valore ma il dispositivo può funzionare → comando disponibile.
+  const unavailable = mapped.availability === 'unavailable' || (mapped.isUnavailable && mapped.availability === undefined)
+  const nowMs = useSharedNow()
+  const availabilityText = availabilityLabel(mapped, nowMs)
+  // Solo con lo stream HA caduto (mai per sensori «fermi» con connessione sana).
+  const staleLabel = useStaleLabel()
   const on = isOnState(entity?.state)
 
   const busy = pendingAction !== null
+  // Stato del comando (contratto useCommandState): Invio… → Ricevuto… → spunta | errore.
+  const cmd = useCardCommand(entityId)
+  const effectiveCmd = busy && cmd.phase === 'idle' ? { ...cmd, phase: 'sent' as const } : cmd
+  const command = commandPresentation(effectiveCmd, effectiveCmd.phase === 'failed' ? null : actionError)
+  const sending = effectiveCmd.phase === 'sent'
+  const momentary = mapped.interaction === 'momentary-hold'
+  const actionVerb = mapped.actionLabel ?? 'Apri'
+  const holdHint = `Tieni premuto per ${actionVerb.toLowerCase()}`
 
   // ── Card dinamiche: copertina per i media, live feed per le camere ─────────
   const isMediaCard = MEDIA_FAMILIES.has(mapped.family)
@@ -115,9 +147,13 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
     setPendingAction(key)
     setActionError(null)
     void performEntityAction(entityId, start, task, rollback)
-      .catch(() => {
+      .catch((error: unknown) => {
+        // Un secondo comando mentre il primo è in volo non è un errore: si ignora.
+        if (isCommandBusy(error)) return
         actionFailed()
-        setActionError('Comando non eseguito · riprova')
+        setActionError(error instanceof Error && error.message ? error.message : 'Comando non riuscito')
+        if (errorTimer.current) clearTimeout(errorTimer.current)
+        errorTimer.current = setTimeout(() => setActionError(null), 6_000)
       })
       .finally(() => {
         busyRef.current = false
@@ -140,6 +176,23 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
       () => call(domain, on ? 'turn_off' : 'turn_on', { entity_id: entityId }),
       () => setOptimisticState(entityId, entity.state),
     )
+  }
+
+  /**
+   * Cancello/portone a impulso (`interaction: 'momentary-hold'`): MAI un toggle.
+   * Parte solo dalla pressione prolungata e usa il servizio del dominio reale
+   * (switch.turn_on, button.press…). Nessuno stato ottimistico: è un impulso,
+   * HA lo riporta da sé; il feedback è aptico + riga «Comando inviato».
+   */
+  const pulse = () => {
+    if (!entity || unavailable) return
+    const task = domain === 'button' || domain === 'input_button'
+      ? () => call(domain, 'press', { entity_id: entityId })
+      : domain === 'input_boolean' || domain === 'switch'
+        ? () => call(domain, 'turn_on', { entity_id: entityId })
+        : null
+    if (!task) return
+    confirm(() => perform('pulse', heavy, task), `${actionVerb} ${mapped.title}`)
   }
 
   const activate = () => {
@@ -310,6 +363,31 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
       () => setOptimisticState(entityId, entity.state, entity.attributes))
   }
 
+  /**
+   * Zona icona della tessera (K11): azione primaria. Toggle (luci, prese,
+   * ventole…) = icona-pulsante con aria-pressed; cancello a impulso = icona che
+   * richiede la pressione prolungata; altro = glifo passivo.
+   */
+  const iconZone = (iconSize: WidgetVisualSize, active: boolean) => {
+    if (!isEditing && !unavailable && momentary) {
+      return <WidgetCardHoldIconButton Icon={mapped.Icon} size={iconSize} disabled={busy} sending={sending}
+        label={`${actionVerb} ${mapped.title}`} onActivate={pulse} onHint={() => showHint(holdHint)} />
+    }
+    if (!isEditing && !unavailable && TOGGLE_FAMILIES.has(mapped.family)) {
+      return <WidgetCardIconButton Icon={mapped.Icon} size={iconSize} active={mapped.isActive}
+        disabled={busy} sending={sending} label={`${on ? 'Spegni' : 'Accendi'} ${mapped.title}`} onPress={togglePower} />
+    }
+    return <WidgetCardIcon Icon={mapped.Icon} size={iconSize} active={active} />
+  }
+  // Tessera muta: il comando resta visibile ma disattivato (aria-disabled), il testo apre il dettaglio.
+  const unavailableCommand = !isEditing && unavailable && (momentary || TOGGLE_FAMILIES.has(mapped.family))
+    ? <WidgetCardIconButton Icon={mapped.Icon} size={size} unavailable
+        label={momentary ? `${actionVerb} ${mapped.title}` : `${on ? 'Spegni' : 'Accendi'} ${mapped.title}`} onPress={() => undefined} />
+    : undefined
+  // «Stato sconosciuto»: riga esplicita con glifo; il comando resta disponibile.
+  const stateIcon = !hint && mapped.availability === 'unknown' ? CircleHelp : undefined
+  const stateText = hint ?? (mapped.availability === 'unknown' ? availabilityText : mapped.state)
+
   // ── Controllo in alto a destra, per famiglia ───────────────────────────────
   const trailing = (() => {
     if (unavailable) return null
@@ -317,9 +395,8 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
     if (domain === 'siren') {
       return <HoldDangerAction active={on} disabled={busy} onActivate={togglePower} onDeactivate={togglePower} label={mapped.title} compact />
     }
-    if (TOGGLE_FAMILIES.has(mapped.family)) {
-      return <WidgetCardToggle checked={mapped.isActive} disabled={busy} onToggle={togglePower} color={mapped.accentColor} label={`Accendi o spegni ${mapped.title}`} />
-    }
+    // Famiglie on/off e cancello a impulso: l'azione sta nell'icona-pulsante (K11), non in un trailing.
+    if (TOGGLE_FAMILIES.has(mapped.family) || momentary) return null
     if (mapped.family === 'scene' || mapped.family === 'script') {
       return <WidgetCardControlButton disabled={busy} onClick={activate} label={`Attiva ${mapped.title}`}><Play size={15} aria-hidden="true" /></WidgetCardControlButton>
     }
@@ -347,6 +424,11 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
     }
     if (COVER_FAMILIES.has(mapped.family)) {
       const moving = entity?.state === 'opening' || entity?.state === 'closing'
+      if (guest) return <>
+        <WidgetCardHoldIconButton Icon={ChevronUp} size="S" label={`Apri ${mapped.title}`} disabled={busy || !supportsCardFeature(entity?.attributes ?? {}, 1, true)} onHint={() => showHint('Tieni premuto per aprire')} onActivate={() => confirm(() => cover('open_cover'), `Apri ${mapped.title}`)} />
+        {moving ? <WidgetCardControlButton disabled={busy} onClick={() => cover('stop_cover')} label="Ferma"><Square size={13} /></WidgetCardControlButton>
+          : <WidgetCardHoldIconButton Icon={ChevronDown} size="S" label={`Chiudi ${mapped.title}`} disabled={busy || !supportsCardFeature(entity?.attributes ?? {}, 2, true)} onHint={() => showHint('Tieni premuto per chiudere')} onActivate={() => confirm(() => cover('close_cover'), `Chiudi ${mapped.title}`)} />}
+      </>
       return (
         <>
           <WidgetCardControlButton disabled={busy || (entity?.state === 'open' && (numericState(entity.attributes.current_position) === undefined || Number(entity.attributes.current_position) >= 100)) || !supportsCardFeature(entity?.attributes ?? {}, 1, true)} onClick={() => cover('open_cover')} label="Apri"><ChevronUp size={16} aria-hidden="true" /></WidgetCardControlButton>
@@ -365,7 +447,10 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
       )
     }
     if (mapped.family === 'lock') {
-      if (['M','L','XL'].includes(size) && entity?.state === 'locked') return <SlideToUnlock disabled={busy || Boolean(isEditing)} onUnlock={unlock} />
+      if (!guest && ['M','L','XL'].includes(size) && entity?.state === 'locked') return <SlideToUnlock disabled={busy || Boolean(isEditing)} onUnlock={unlock} />
+      if (guest) return <WidgetCardHoldIconButton Icon={mapped.Icon} size="S" disabled={busy || ['locking', 'unlocking', 'jammed'].includes(entity?.state ?? '')}
+        label={`${entity?.state === 'unlocked' ? 'Blocca' : 'Sblocca'} ${mapped.title}`} onHint={() => showHint('Tieni premuto per continuare')}
+        onActivate={() => confirm(entity?.state === 'unlocked' ? lock : unlock, `${entity?.state === 'unlocked' ? 'Blocca' : 'Sblocca'} ${mapped.title}`)} />
       return <WidgetCardHoldButton locked={entity?.state !== 'unlocked'} disabled={busy || ['locking', 'unlocking', 'jammed'].includes(entity?.state ?? '')} onUnlock={unlock} onLock={lock} accentColor={mapped.accentColor} />
     }
     if (mapped.family === 'vacuum' || mapped.family === 'mower') {
@@ -416,6 +501,7 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
   }
 
   return (
+    <>
     <WidgetCardShell
       id={roomEntity.id}
       type={mapped.family}
@@ -427,7 +513,9 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
       isActive={mapped.isActive}
       isUnavailable={unavailable}
       isUnknown={entity?.state === 'unknown'}
-      isPending={busy}
+      unavailableLabel={availabilityText}
+      unavailableCommand={unavailableCommand}
+      isPending={sending}
       isEditing={isEditing}
       isDragging={isDragging}
       className={cn(className, feedbackClass, mediaCoverStyle && 'widget-card-media')}
@@ -442,13 +530,14 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
           <MediaArtwork key={entityId} entityId={entityId} attributes={entity?.attributes} playing={entity?.state === 'playing'} title={(entity?.attributes?.media_title as string | undefined) ?? mapped.title} Icon={mapped.Icon} />
         ) : undefined}
     >
-      {actionError && <span role="alert" className="sr-only">{actionError}</span>}
+      <span role="status" className="sr-only">{command?.announce ?? ''}</span>
+      {hint && <span role="status" className="sr-only">{hint}</span>}
       {liveCamera ? (
         <div className="mt-auto min-w-0 pt-2">
-          <p className={cn('line-clamp-1 font-semibold leading-snug text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]', size === 'XS' ? 'text-[12px]' : 'text-[15px]')}>
+          <p className={cn('line-clamp-1 font-semibold leading-snug text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]', 'text-[15px]')}>
             {mapped.title}
           </p>
-          {actionError && <p className="mt-0.5 truncate text-[13px] text-red-300">{actionError}</p>}
+          {command?.text && <p className="card-state mt-0.5 truncate text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]">{command.text}</p>}
         </div>
       ) : (
         mediaCoverStyle ? (
@@ -460,36 +549,37 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
               size={size}
               progress={mapped.mediaProgress}
               accentColor={mediaAccent}
-              error={actionError}
+              error={command?.color ? command.text ?? null : null}
               controls={size === 'L' && entity && !isEditing ? <DeviceCardExtras entity={entity} disabled={busy} command={extraCommand} /> : undefined}
             />
           </>
         ) : size === 'XS' ? (
           <div className="flex h-full min-w-0 items-center gap-2">
-            <WidgetCardIcon Icon={mapped.Icon} size={size} accentColor={mapped.accentColor} active={mapped.isActive} />
+            {iconZone(size, mapped.isActive)}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold leading-tight text-[var(--ink)]">{mapped.title}</p>
-              <p className="mt-0.5 truncate text-[13px] font-normal leading-tight text-[var(--ink-secondary)]" style={mapped.stateAccent ? { color: mapped.accentColor } : undefined}>
-                {actionError ?? (mapped.family === 'timer' && timerValue ? timerValue : mapped.value !== undefined ? `${mapped.value}${mapped.unit ?? ''}` : mapped.state)}
+              <p className="card-name truncate font-semibold text-[var(--ink)]">{mapped.title}</p>
+              <p className={cn('card-state mt-0.5 truncate font-normal text-[var(--ink-secondary)]', (command || stateIcon) && 'widget-card-availability')} style={command?.color ? { color: command.color } : mapped.stateAccent ? { color: 'var(--tile-accent)' } : undefined}>
+                {command ? <command.Icon size={14} aria-hidden="true" /> : stateIcon && <CircleHelp size={14} aria-hidden="true" />}
+                {command?.text ?? (mapped.family === 'timer' && timerValue ? timerValue : mapped.value !== undefined ? `${mapped.value}${mapped.unit ?? ''}` : stateText)}
               </p>
             </div>
             {trailing && <div className="flex shrink-0 items-center">{trailing}</div>}
           </div>
         ) : mapped.family === 'lock' && (size === 'M' || size === 'XL') ? (
           <div className="flex h-full min-h-0 flex-col justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-3"><WidgetCardIcon Icon={mapped.Icon} size="S" accentColor={mapped.accentColor}/><WidgetCardIdentity title={mapped.title} state={actionError??mapped.state} size="S" /></div>
+            <div className="flex min-w-0 items-center gap-3"><WidgetCardIcon Icon={mapped.Icon} size="S"/><WidgetCardIdentity title={mapped.title} state={command?.text ?? mapped.state} stateIcon={command?.Icon} stateColor={command?.color} size="S" /></div>
             <div className="pointer-events-auto shrink-0">{trailing}</div>
           </div>
         ) : size === 'M' || size === 'XL' ? (
           <div className="widget-card-compact flex h-full min-w-0 items-center gap-3">
-            <WidgetCardIcon Icon={mapped.Icon} size={size} accentColor={mapped.accentColor} active={mapped.isActive || mapped.stateAccent === true} />
-            <WidgetCardIdentity title={mapped.title} state={actionError ?? (mapped.state || undefined)}
-              stateColor={actionError ? 'var(--danger-red)' : mapped.stateAccent ? mapped.accentColor : undefined}
-              value={mapped.family === 'timer' ? timerValue : mapped.value} unit={mapped.unit} size={size} active={mapped.isActive} />
+            {iconZone(size, mapped.isActive || mapped.stateAccent === true)}
+            <WidgetCardIdentity title={mapped.title} state={command?.text ?? (stateText || undefined)} stateIcon={command?.Icon ?? stateIcon}
+              stateColor={command?.color ?? (mapped.stateAccent ? 'var(--tile-accent)' : undefined)}
+              value={mapped.family === 'timer' ? timerValue : mapped.value} staleLabel={mapped.family === 'timer' ? null : staleLabel} unit={mapped.unit} size={size} active={mapped.isActive} />
             {(trailing || showSlider) && <div className="widget-card-actions flex shrink-0 flex-col items-end gap-1.5">
               {trailing && <div className="flex items-center gap-2">{trailing}</div>}
               {showSlider && <div className="widget-card-inline-slider">
-                <WidgetCardSlider {...inlineRange} value={mapped.percent ?? 0} color={mapped.accentColor} label={`Regola ${mapped.title}`}
+                <WidgetCardSlider {...inlineRange} value={mapped.percent ?? 0} color="var(--tile-accent)" label={`Regola ${mapped.title}`}
                   disabled={busy} onChange={mapped.family === 'light' ? setBrightness : undefined}
                   onCancel={mapped.family === 'light' ? cancelBrightness : undefined}
                   onCommit={mapped.family === 'light' ? commitBrightness : mapped.family === 'fan' ? setFanSpeed : setTargetHumidity} />
@@ -499,15 +589,16 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
         ) : (
           <>
             <div className="flex items-start justify-between gap-2">
-              <WidgetCardIcon Icon={mapped.Icon} size={size} accentColor={mapped.accentColor} active={mapped.isActive} />
+              {iconZone(size, mapped.isActive)}
               {trailing && <div className="flex shrink-0 items-center gap-1.5">{trailing}</div>}
             </div>
 
             <WidgetCardIdentity
               title={mapped.title}
-              state={actionError ?? (size === 'S' && mapped.value !== undefined ? undefined : mapped.state || undefined)}
-              stateColor={actionError ? 'var(--danger-red)' : mapped.stateAccent ? mapped.accentColor : undefined}
-              value={mapped.family === 'timer' ? timerValue : mapped.value}
+              state={command?.text ?? (size === 'S' && mapped.value !== undefined && !command ? undefined : stateText || undefined)}
+              stateIcon={command?.Icon ?? stateIcon}
+              stateColor={command?.color ?? (mapped.stateAccent ? 'var(--tile-accent)' : undefined)}
+              value={mapped.family === 'timer' ? timerValue : mapped.value} staleLabel={mapped.family === 'timer' ? null : staleLabel}
               unit={mapped.unit}
               size={size}
               active={mapped.isActive}
@@ -520,7 +611,7 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
                 <WidgetCardSlider
                   {...inlineRange}
                   value={mapped.percent ?? 0}
-                  color={mapped.accentColor}
+                  color="var(--tile-accent)"
                   label={`Regola ${mapped.title}`}
                   disabled={busy}
                   onChange={mapped.family === 'light' ? setBrightness : undefined}
@@ -533,5 +624,7 @@ function WidgetCardFactoryContent({ entity: roomEntity, size = 'M', className, i
         )
       )}
     </WidgetCardShell>
+    {confirmation}
+    </>
   )
 }

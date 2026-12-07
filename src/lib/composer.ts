@@ -35,6 +35,8 @@ export interface HeroSlot {
   group?: { label: string; entityIds: string[] }
   /** Spiegabilità: perché questa card è qui. */
   reason: string
+  /** Solo per le card che si PALESANO (non configurate): 'on' appena acceso, 'changed' cambiato da poco. Guida l'etichetta visibile (K13). */
+  surfaced?: 'on' | 'changed'
   /** Punteggio contestuale usato nell'ordinamento, utile anche al debug UI. */
   score?: number
   /** Ingombro consigliato per il canvas 11\"; il renderer può adattarlo. */

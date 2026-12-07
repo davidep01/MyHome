@@ -96,3 +96,34 @@ describe('valori esatti', () => {
     expect(mapped.value).toBe('0,99')
   })
 })
+
+function relay(entityId: string, type: RoomEntity['type'], state = 'on', attributes: Record<string, unknown> = {}): [HassEntity, RoomEntity] {
+  return [
+    { entity_id: entityId, state, attributes, last_changed: '', last_updated: '', context: { id: 't', parent_id: null, user_id: null } },
+    { id: entityId, roomId: 'a', entityId, label: 'Relè', type, sortOrder: 0 },
+  ]
+}
+
+describe('K08 categoria su switch/input_boolean', () => {
+  it('switch classificato luce presenta una luce (ambra, Accesa, lampadina) con toggle', () => {
+    const m = mapEntityToWidgetCard(...relay('switch.faretti', 'light'))
+    expect(m.family).toBe('light')
+    expect(m.state).toBe('Accesa')
+    expect(m.accentColor).toBe(widgetTones.light.color)
+    expect(m.interaction).toBe('toggle')
+    expect(mapEntityToWidgetCard(...relay('input_boolean.l', 'light', 'off')).state).toBe('Spenta')
+  })
+  it('ventilatore e presa', () => {
+    expect(mapEntityToWidgetCard(...relay('switch.v', 'fan')).family).toBe('fan')
+    expect(mapEntityToWidgetCard(...relay('switch.p', 'switch', 'on', { current_power_w: 40 })).family).toBe('smartPlug')
+  })
+  it('cancello a impulso (switch o button di tipo lock) = momentary-hold «Apri»', () => {
+    for (const id of ['switch.shelly_cancello', 'button.cancello']) {
+      const m = mapEntityToWidgetCard(...relay(id, 'lock', id.startsWith('button') ? '2026-01-01T00:00:00' : 'off'))
+      expect(m.interaction).toBe('momentary-hold')
+      expect(m.actionLabel).toBe('Apri')
+      expect(m.family).toBe('gate')
+      expect(m.isActive).toBe(false)
+    }
+  })
+})

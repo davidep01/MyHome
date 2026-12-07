@@ -10,6 +10,7 @@ import {
   type ScreensaverRecentChange,
 } from '../../../lib/screensaverRecap'
 import { useEntityStore } from '../../../store/entities'
+import { useTabletLayout } from '../../../hooks/useTabletLayout'
 
 const LIVE_DEBOUNCE_MS = 600
 const EVENT_AGE_TICK_MS = 30_000
@@ -23,6 +24,10 @@ export function AmbientAIRecap({ entityIds }: { entityIds?: string[] }) {
   const lastSyncAt = useEntityStore((state) => state.lastSyncAt)
   const screenOn = useFullyKioskStore((state) => state.screenOn !== false)
   const qc = useQueryClient()
+  // I relè classificati luce contano come luci anche nel recap (K08): ref per non riavviare l'effetto a ogni refetch del layout.
+  const deviceOverrides = useTabletLayout('home').data?.deviceOverrides
+  const overridesRef = useRef(deviceOverrides)
+  useEffect(() => { overridesRef.current = deviceOverrides }, [deviceOverrides])
   useEffect(() => {
     if (!connected || !screenOn) void qc.cancelQueries({ queryKey: ['screensaver-ai-recap'] })
   }, [connected, screenOn, qc])
@@ -31,6 +36,7 @@ export function AmbientAIRecap({ entityIds }: { entityIds?: string[] }) {
     new Date(),
     [],
     entityIds,
+    deviceOverrides,
   ))
   const [aiInput, setAiInput] = useState(input)
   const [updatedAt, setUpdatedAt] = useState(() => Date.now())
@@ -47,7 +53,7 @@ export function AmbientAIRecap({ entityIds }: { entityIds?: string[] }) {
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
     const refresh = () => {
       const now = new Date()
-      const next = buildScreensaverRecapInput(useEntityStore.getState().entities, now, recentChanges.current, selectedEntityIds)
+      const next = buildScreensaverRecapInput(useEntityStore.getState().entities, now, recentChanges.current, selectedEntityIds, overridesRef.current)
       setInput((current) => {
         if (current.signature === next.signature && current.localText === next.localText) return current
         latestInput.current = next

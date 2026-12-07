@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useEntityStore } from '../store/entities'
 import { useTabletLayout } from './useTabletLayout'
 import { isDashboardCardEntity } from '../lib/entityVisibility'
+import { countsAsLightFor } from '../lib/domainTypes'
 
 export interface HomeSummary {
   lightsOn: number
@@ -28,7 +29,7 @@ export function useHomeSummary(): HomeSummary {
   return useMemo(() => {
     const all = Object.values(entities).filter((e) => isDashboardCardEntity(e.entity_id, overrides))
     const lightIds = all
-      .filter((e) => e.entity_id.startsWith('light.') && e.state === 'on')
+      .filter((e) => countsAsLightFor(e.entity_id, overrides) && e.state === 'on')
       .map((e) => e.entity_id)
 
     const climateActive = all.filter(

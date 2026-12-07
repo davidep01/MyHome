@@ -1,0 +1,66 @@
+# Vista "Apple TV" per una dashboard di Home Assistant.
+# Dashboard → ⋮ → Modifica → ⋮ → Editor di configurazione grezza: incolla
+# questo elemento nella lista `views:`. Richiede il pacchetto simi_tvos.yaml.
+title: Apple TV
+path: simi-apple-tv
+icon: mdi:television-classic
+type: sections
+sections:
+  - title: App S.I.M.I. sulla TV
+    cards:
+      - type: tile
+        entity: binary_sensor.simi_apple_tv_in_linea
+        name: App sulla TV
+      - type: tile
+        entity: sensor.simi_apple_tv_versione
+        name: Versione installata
+      - type: tile
+        entity: sensor.simi_apple_tv_ultima_firma
+        name: Ultimo rinnovo o deploy
+      - type: tile
+        entity: sensor.simi_apple_tv_scadenza_firma
+        name: Prossima scadenza
+      - type: tile
+        entity: sensor.simi_apple_tv_ore_alla_scadenza
+        name: Ore alla scadenza
+      - type: tile
+        entity: sensor.simi_apple_tv_ultimo_contatto
+        name: Ultimo contatto
+      - type: tile
+        entity: input_boolean.simi_apple_tv_sempre_aperta
+        name: Avvisa se si scollega
+  - title: tvsign
+    cards:
+      - type: tile
+        entity: binary_sensor.simi_tvsign_raggiungibile
+        name: tvsign
+      - type: tile
+        entity: binary_sensor.simi_tvsign_problema
+        name: Rinnovi e accesso Apple
+      - type: tile
+        entity: sensor.simi_tvsign_problemi
+        name: Problemi segnalati
+      - type: tile
+        entity: sensor.simi_tvsign_versione
+        name: Versione tvsign
+      - type: markdown
+        content: >-
+          Il **registro dettagliato** (firme, installazioni, errori di Apple) e
+          l'**accesso all'Apple Account** sono nell'interfaccia di tvsign:
+          [apri tvsign](http://homeassistant.local:8765). La versione corrente
+          dell'app è anche in S.I.M.I. → Sistema → Tablet a muro.
+  - title: Storico
+    cards:
+      - type: history-graph
+        hours_to_show: 336
+        entities:
+          - entity: sensor.simi_apple_tv_ore_alla_scadenza
+            name: Ore alla scadenza
+      - type: logbook
+        hours_to_show: 336
+        target:
+          entity_id:
+            - binary_sensor.simi_apple_tv_in_linea
+            - binary_sensor.simi_tvsign_raggiungibile
+            - binary_sensor.simi_tvsign_problema
+            - sensor.simi_apple_tv_build

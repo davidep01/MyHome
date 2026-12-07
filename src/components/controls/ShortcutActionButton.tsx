@@ -9,6 +9,9 @@ import { resolveShortcutAction, shortcutDomain, shortcutRequiresHold } from '../
 import { DynamicIcon } from '../DynamicIcon'
 import { useHaptic } from '../../hooks/useHaptic'
 import { cn } from '../../lib/utils'
+import { useGuestCommandConfirmation } from '../../hooks/useGuestCommandConfirmation'
+import { guestCommandNeedsConfirmation } from '../../lib/guestMode'
+import { useTabletLayout } from '../../hooks/useTabletLayout'
 
 const DOMAIN_ICON: Record<string, LucideIcon> = {
   light: Lightbulb,
@@ -29,6 +32,8 @@ const DOMAIN_ICON: Record<string, LucideIcon> = {
  * comandi via stato pending, esito ✓/errore visibile sul bottone stesso.
  */
 export function ShortcutActionButton({ shortcut, onDone, disabled = false }: { shortcut: ActionShortcut; onDone?: () => void; disabled?: boolean }) {
+  const { confirm, confirmation } = useGuestCommandConfirmation()
+  const override = useTabletLayout().data?.deviceOverrides?.[shortcut.entityId]
   const [phase, setPhase] = useState<'idle' | 'holding' | 'pending' | 'done' | 'failed'>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const disabledRef = useRef(disabled)
@@ -42,7 +47,8 @@ export function ShortcutActionButton({ shortcut, onDone, disabled = false }: { s
 
   const action = resolveShortcutAction(shortcut)
   if (!action) return null
-  const needsHold = shortcutRequiresHold(shortcut)
+  const momentary = override?.type === 'lock'
+  const needsHold = momentary || shortcutRequiresHold(shortcut)
   const fallbackIcon = DOMAIN_ICON[shortcutDomain(shortcut)] ?? Power
 
   const execute = () => {
@@ -81,7 +87,9 @@ export function ShortcutActionButton({ shortcut, onDone, disabled = false }: { s
     setPhase('holding')
     timer.current = setTimeout(() => {
       timer.current = null
-      execute()
+      setPhase('idle')
+      if (momentary || guestCommandNeedsConfirmation(action.domain, action.service)) confirm(execute, shortcut.label)
+      else execute()
     }, 900)
   }
   const cancel = () => {
@@ -92,6 +100,8 @@ export function ShortcutActionButton({ shortcut, onDone, disabled = false }: { s
   }
 
   return (
+    <>
+    {confirmation}
     <button
       type="button"
       onPointerDown={start}
@@ -135,5 +145,6 @@ export function ShortcutActionButton({ shortcut, onDone, disabled = false }: { s
               : needsHold ? `Tieni premuto: ${shortcut.label}` : shortcut.label}
       </span>
     </button>
+    </>
   )
 }

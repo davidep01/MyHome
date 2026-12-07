@@ -1,5 +1,7 @@
 # S.I.M.I. — Piano UX del kiosk e ottimizzazioni
 
+> **Stato (2026-12-07):** la Fase 1 e parte delle Fasi 2–3 sono **superate dall'[ADR HomeView](HOMEVIEW_ADR_2026-12-07.md)**: si adotta anche l'aspetto di HomeView (senza asset Apple), non solo i pattern del §2.3. I registri K01–K20 restano validi per ciò che non è stato riassorbito. Resoconto in [STORIA_IMPLEMENTAZIONE.md](STORIA_IMPLEMENTAZIONE.md).
+
 **Data:** 27 novembre 2026 · **Stato:** proposta; **Fase 0 implementata** il 27/11 sera (vedi §5), non ancora rilasciata.
 **Versione analizzata:** `2.2.128` (commit `f8431b7`, la stessa installata sull'add-on).
 **Riferimenti di design:** l'app Casa di Apple e **Apple HomeView**, il display smart da casa presentato il 13 ottobre 2026. Le regole citate vengono dalla copia locale della HIG Apple aggiornata al 21 novembre 2026. I fatti su HomeView vengono da fonti giornalistiche (§8), non da una pagina Apple.

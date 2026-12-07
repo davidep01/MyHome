@@ -2,12 +2,13 @@ import { validateFaceImages } from '../lib/validate-face-images.js'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { db, defaultConfig } from '../db/client.js'
-import type { DbStore } from '../db/types.js'
+import type { DbStore, HomeViewConfig } from '../db/types.js'
 import { getHAConfig, normalizeHAUrl } from '../lib/ha-config.js'
 import { configEvents, emitConfigChange } from '../lib/configEvents.js'
 import { desktopOnly } from '../lib/security.js'
 import { mergeHomeConfig, normalizeHomeConfig } from '../lib/home-layout.js'
 import { recordHomeRevision } from '../lib/home-revisions.js'
+import { validateHomeView } from '../lib/home-view.js'
 import { validateConfigPatch } from '../lib/config-validation.js'
 import { cleanText, integerInRange, isEntityId, isEntityType, isIconName, isRecord, SIMPLE_ID_PATTERN } from '../lib/validation.js'
 import { invalidateHAConnection } from '../lib/ha-stream.js'
@@ -105,6 +106,16 @@ configRouter.post('/import', async (c) => {
   }
   const configResult = validateConfigPatch(incoming.config)
   if (!configResult.ok) return c.json({ error: `Backup non valido: ${configResult.error}` }, 400)
+  // Home View (schema 4): validata a parte. Un backup v1/v2 senza homeView non
+  // cancella quella già presente sull'installazione.
+  const rawHome = (incoming.config as { home?: unknown }).home
+  const rawHomeView = isRecord(rawHome) ? rawHome.homeView : undefined
+  let importedHomeView: HomeViewConfig | undefined
+  if (rawHomeView !== undefined) {
+    const homeView = validateHomeView(rawHomeView)
+    if (!homeView.ok) return c.json({ error: `Backup non valido: ${homeView.error}` }, 400)
+    importedHomeView = homeView.value
+  }
 
   const rooms = incoming.rooms
   if (!Array.isArray(rooms) || rooms.length > 200) return c.json({ error: 'Elenco stanze del backup non valido' }, 400)
@@ -169,6 +180,7 @@ configRouter.post('/import', async (c) => {
         widgets: importedHome.widgets,
         positions: importedHome.positions,
         order: importedHome.order,
+        ...(importedHomeView ? { homeView: importedHomeView } : {}),
       }, 'desktop'),
     }
     recordHomeRevision(store, previousHome, store.config.home!, { source: 'edit', createdBy: 'desktop' })

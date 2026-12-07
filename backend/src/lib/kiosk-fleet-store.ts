@@ -43,7 +43,9 @@ export function ensureKioskFleetLoaded(path = kioskFleetPath(), now = Date.now()
 }
 
 function signature(): string {
-  return persistableKioskFleet().map((device) => `${device.deviceId}:${device.name ?? ''}`).sort().join('|')
+  return persistableKioskFleet()
+    .map((device) => `${device.deviceId}:${device.name ?? ''}:${device.appBuild ?? ''}:${device.signatureExpiresAt ?? ''}:${device.signedAt ?? ''}`)
+    .sort().join('|')
 }
 
 /**

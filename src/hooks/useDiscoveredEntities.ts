@@ -3,6 +3,7 @@ import { useEntityStore } from '../store/entities'
 import { useDashboardConfig } from './useDashboardConfig'
 import { useDashboardEntityCuration } from './useDashboardEntityCuration'
 import type { DeviceOverride, EntityGroup, EntityType, RoomEntity } from '../api/backend'
+import { DOMAIN_TYPE } from '../lib/domainTypes'
 
 /** Curation the kiosk already holds in its public layout (no admin config fetch). */
 export interface CurationSource {
@@ -11,43 +12,8 @@ export interface CurationSource {
   groups?: EntityGroup[]
 }
 
-/** HA domain → dashboard card type. Domains not listed are ignored (infra/system). */
-export const DOMAIN_TYPE: Record<string, EntityType> = {
-  light: 'light',
-  switch: 'switch',
-  input_boolean: 'switch',
-  fan: 'fan',
-  climate: 'climate',
-  cover: 'cover',
-  lock: 'lock',
-  vacuum: 'vacuum',
-  camera: 'camera',
-  media_player: 'media',
-  scene: 'scene',
-  script: 'script',
-  automation: 'automation',
-  alarm_control_panel: 'alarm',
-  siren: 'siren',
-  number: 'number',
-  input_number: 'number',
-  select: 'select',
-  input_select: 'select',
-  button: 'button',
-  input_button: 'button',
-  remote: 'button',
-  binary_sensor: 'binary_sensor',
-  sensor: 'sensor',
-  person: 'person',
-  device_tracker: 'device_tracker',
-  weather: 'weather',
-  water_heater: 'water_heater',
-  valve: 'valve',
-  // Domini HA recenti: riusano EntityType semanticamente affini (footprint e
-  // azioni compatibili); il design per-famiglia vive in mapEntityToWidgetCard.
-  humidifier: 'fan',
-  lawn_mower: 'vacuum',
-  air_quality: 'sensor',
-}
+/** HA domain → dashboard card type: vive in `lib/domainTypes` (puro, condiviso con l'app Apple TV). */
+export { DOMAIN_TYPE }
 
 /** Section ordering + Italian labels for each discovered domain. */
 const DOMAIN_META: { domain: string; label: string; order: number; minColumn?: number }[] = [

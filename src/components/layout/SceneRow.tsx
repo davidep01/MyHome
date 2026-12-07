@@ -22,7 +22,8 @@ const sceneIcons: Record<string, React.ElementType> = {
   sparkles: Sparkles,
 }
 
-export function SceneRow({ size = 'wide' }: { size?: WidgetSize }) {
+/** `variant='rows'`: righe piene (icona + nome completo, ≥ 56px), usate nel Centro di controllo; `orbs` è lo stile a bolle. */
+export function SceneRow({ size = 'wide', variant = 'orbs' }: { size?: WidgetSize; variant?: 'orbs' | 'rows' }) {
   const { call } = useHAService()
   const { medium, heavy } = useHaptic()
   const scenes = useScenes()
@@ -49,7 +50,7 @@ export function SceneRow({ size = 'wide' }: { size?: WidgetSize }) {
   const activate = async (entityId: string) => {
     const live = useEntityStore.getState()
     const scene = scenes.find((candidate) => candidate.entityId === entityId)
-    if (phases[entityId] === 'pending' || !scene || scene.unavailableReason || !live.connected || !live.entities[entityId] || ['unavailable', 'unknown'].includes(live.entities[entityId].state)) return
+    if (phases[entityId] === 'pending' || !scene || scene.unavailableReason || !live.connected || !live.entities[entityId] || live.entities[entityId].state === 'unavailable') return
     medium()
     setPhase(entityId, 'pending')
     try {
@@ -61,6 +62,33 @@ export function SceneRow({ size = 'wide' }: { size?: WidgetSize }) {
       setPhase(entityId, 'failed')
       window.setTimeout(() => setPhase(entityId, 'idle'), 2200)
     }
+  }
+
+  if (variant === 'rows') {
+    return (
+      <div className="flex w-full flex-col gap-2">
+        {visibleScenes.map((scene) => {
+          const Icon = sceneIcons[scene.icon] ?? Sparkles
+          const phase = phases[scene.entityId] ?? 'idle'
+          return (
+            <button
+              key={scene.entityId}
+              type="button"
+              onClick={() => void activate(scene.entityId)}
+              disabled={phase === 'pending' || Boolean(scene.unavailableReason)}
+              aria-label={`${scene.label}${scene.unavailableReason ? `: ${scene.unavailableReason}` : ''}`}
+              className={cn('flex min-h-14 w-full items-center gap-3 rounded-[11px] bg-[var(--fill-muted)] px-4 py-2 text-left text-[17px] font-semibold text-[var(--ink)] transition-transform active:scale-[0.985] disabled:opacity-45', phase === 'failed' && 'widget-anim-errorShake')}
+            >
+              <span className="relative scene-orb shrink-0" style={{ background: scene.color }}>
+                {phase === 'done' ? <Check size={22} color="#fff" strokeWidth={2.6} /> : <Icon size={22} color="#fff" strokeWidth={2.1} />}
+                {phase === 'pending' && <span aria-hidden="true" className="absolute inset-[3px] animate-spin rounded-full border-2 border-white/70 border-t-transparent" />}
+              </span>
+              <span className="min-w-0 flex-1 capitalize">{scene.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    )
   }
 
   return (

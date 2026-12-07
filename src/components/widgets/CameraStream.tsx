@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect --
    `mode` reflects the streaming negotiation lifecycle; transitioning it inside the
    connection effect (and on capability/error/timeout) is the intended behaviour. */
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useReducer, useRef, useState } from 'react'
 import type Hls from 'hls.js'
 import { Play, RotateCw, Video } from 'lucide-react'
 import { useHAEntity } from '../../hooks/useHAEntity'
@@ -18,8 +18,17 @@ import { cn } from '../../lib/utils'
 import { entityName } from './utils/mapEntityToWidgetCard'
 import { useUIStore } from '../../store/ui'
 import { useFullyKioskStore } from '../../store/fullyKiosk'
+import { CameraBudgetContext } from '../../hooks/useCameraBudget'
 import { cameraTransportPolicy, type CameraPlaybackStatus } from '../../lib/cameraTransport'
 import { cameraWebRtcHealth } from '../../lib/cameraWebRtcHealth'
+import {
+  CAMERA_FEATURE_STREAM,
+  cameraFeedInitial,
+  cameraFeedLabel,
+  cameraFeedReduce,
+  snapshotTime,
+  type CameraFeedState,
+} from '../../lib/cameraFeed'
 import {
   createSerialIceCandidateSender,
   type SerialIceCandidateSender,
@@ -40,6 +49,22 @@ interface CameraStreamProps {
   /** Stream di overlay che resta attivo mentre le anteprime dietro sono sospese. */
   priority?: boolean
   onStatusChange?: (status: CameraPlaybackStatus) => void
+  /**
+   * Il budget flussi del chiamante (`useCameraBudget`) consente il video vero.
+   * Se false la camera resta su «Istantanea hh:mm» (default: consentito).
+   */
+  liveAllowed?: boolean
+  onFeedChange?: (feed: CameraFeedState) => void
+  /** Flussi e istantanee sospesi dal chiamante (quadrante non in primo piano, schermo spento). */
+  suspended?: boolean
+  /** Intervallo di aggiornamento delle istantanee (default 10 s; `dim`: 60 s). */
+  snapshotIntervalMs?: number
+  snapshotDelayMs?: number
+  /**
+   * Visibilità decisa dal chiamante (griglie fisse, come il quadrante Videocamere:
+   * le tessere non scorrono, quindi vale lo stato del quadrante). Se assente si usa l'IntersectionObserver.
+   */
+  inView?: boolean
 }
 
 /**
@@ -68,19 +93,24 @@ const HLS_CONFIG = {
 
 const LIVE_NEGOTIATION_MS = 20_000
 const LIVE_RETRY_MS = 12_000
+/** Dopo quanto un ripiego MJPEG riprova il trasporto migliore (HLS). */
+const MJPEG_UPGRADE_MS = 40_000
+/** Il MJPEG che continua ad arrivare rinnova «In diretta» a questo ritmo. */
+const MJPEG_HEARTBEAT_MS = 2_000
 const STALL_RETRY_MS = 10_000
 
-export function CameraStream({ entityId, fit = 'cover', className, muted = true, preferLive = false, badge = false, priority = false, onStatusChange }: CameraStreamProps) {
+export function CameraStream({ entityId, fit = 'cover', className, muted = true, preferLive = false, badge = false, priority = false, onStatusChange, liveAllowed = true, onFeedChange, suspended = false, snapshotIntervalMs = 10_000, snapshotDelayMs = 0, inView }: CameraStreamProps) {
   const entity = useHAEntity(entityId)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { ref: containerRef, active } = useActiveWhenVisible<HTMLDivElement>()
+  const { ref: containerRef, active: observedActive } = useActiveWhenVisible<HTMLDivElement>()
+  const active = inView ?? observedActive
   const fullscreenCameraId = useUIStore((s) => s.fullscreenCameraId)
   const doorbellCameraId = useUIStore((s) => s.doorbellCameraId)
   const emergencyActive = useFullyKioskStore((s) => s.emergencyActive)
   const screenOn = useFullyKioskStore((s) => s.screenOn)
   const screensaverActive = useFullyKioskStore((s) => s.screensaverActive)
   const owner = doorbellCameraId ?? fullscreenCameraId
-  const streamActive = active && screenOn !== false && !screensaverActive && !emergencyActive
+  const streamActive = active && !suspended && screenOn !== false && !screensaverActive && !emergencyActive
     && (priority ? owner === null || owner === entityId : owner === null)
   const [mode, setMode] = useState<Mode>('connecting')
   const [snap, setSnap] = useState('')
@@ -88,7 +118,15 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
   const [mjpegLive, setMjpegLive] = useState(false)
   const [playRequired, setPlayRequired] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
+  const [snapAt, setSnapAt] = useState<number | null>(null)
+  const [feed, feedDispatch] = useReducer(cameraFeedReduce, undefined, cameraFeedInitial)
+  const lastAdvanceDispatch = useRef(0)
   const unavailable = !entity || ['unavailable', 'unknown'].includes(entity.state)
+  // Senza il bit STREAM HA non produce video: MJPEG sarebbe solo uno snapshot ripetuto.
+  const features = entity?.attributes?.supported_features
+  const hasStreamFeature = typeof features === 'number' ? (features & CAMERA_FEATURE_STREAM) !== 0 : true
+  const budget = useContext(CameraBudgetContext)
+  const canTryLive = hasStreamFeature && liveAllowed && (budget === null || budget.has(entityId))
   const previewEntityId = getCameraPreviewEntityId(entityId)
   const previewEntity = useHAEntity(previewEntityId)
   const previewAvailable = isCameraPreviewAvailable(entityId, previewEntityId, previewEntity?.attributes)
@@ -109,7 +147,6 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
     if (!streamActive) { setMode('paused'); return }
 
     let cancelled = false
-    let mjpegLease: ReturnType<typeof setTimeout> | null = null
     let hls: Hls | null = null
     let peer: RTCPeerConnection | null = null
     let eventSource: EventSource | null = null
@@ -121,11 +158,20 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
     let mediaRecoveries = 0
     let settled = false
     let fallbackStarted = false
-    let policy = cameraTransportPolicy(entityId.endsWith('_live_view') ? ['web_rtc'] : undefined)
+    let mjpegUpgrade: ReturnType<typeof setTimeout> | null = null
+    let policy = cameraTransportPolicy(entityId.endsWith('_live_view') ? ['web_rtc'] : undefined, canTryLive)
     const pendingLocalCandidates: RTCIceCandidateInit[] = []
     const streamVideo = videoRef.current
-    setMode('connecting')
     setPlayRequired(false)
+    if (!canTryLive) {
+      // Nessun video consentito (senza STREAM o fuori budget): istantanea, senza negoziare.
+      setSnap('')
+      setMjpegLive(false)
+      setPlaceholder('')
+      setMode(previewAvailable ? 'snapshot' : 'error')
+      return
+    }
+    setMode('connecting')
     setSnap('')
     setMjpegLive(false)
     mjpegLoadedRef.current = false
@@ -175,6 +221,11 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
       const onHealthy = () => {
         if (video.currentTime === lastTime) return
         lastTime = video.currentTime
+        const now = Date.now()
+        if (now - lastAdvanceDispatch.current > 1_000) {
+          lastAdvanceDispatch.current = now
+          feedDispatch({ type: 'advance', transport: video.srcObject ? 'webrtc' : 'hls', now })
+        }
         clearStallTimer()
         stallTimer = setTimeout(reconnect, STALL_RETRY_MS)
       }
@@ -281,8 +332,6 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
         mjpegLoadedRef.current = false
         mjpegWinRef.current = () => {
           if (cancelled || settled) return
-          if (mjpegLease) clearTimeout(mjpegLease)
-          mjpegLease = setTimeout(reconnect, 30_000)
           settled = true
           if (liveWatchdog) clearTimeout(liveWatchdog)
           removeHlsListeners()
@@ -305,9 +354,10 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
           mjpegLoadedRef.current = false
           setMode('mjpeg')
           mjpegWinRef.current = () => {
-            if (mjpegLease) clearTimeout(mjpegLease)
-            mjpegLease = setTimeout(reconnect, 30_000)
-            settled = true; if (liveWatchdog) clearTimeout(liveWatchdog); mjpegFailRef.current = reconnect }
+            settled = true; if (liveWatchdog) clearTimeout(liveWatchdog); mjpegFailRef.current = reconnect
+            // Il MJPEG è un ripiego: HLS/WebRTC vengono riprovati, così il live vero ritorna da solo.
+            if (policy.hls || policy.webRtc) mjpegUpgrade = setTimeout(reconnect, MJPEG_UPGRADE_MS)
+          }
           mjpegFailRef.current = goSnapshot
           if (liveWatchdog) clearTimeout(liveWatchdog)
           liveWatchdog = setTimeout(() => {
@@ -427,8 +477,8 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
 
     return () => {
       cancelled = true
-      if (mjpegLease) clearTimeout(mjpegLease)
       settled = true
+      if (mjpegUpgrade) clearTimeout(mjpegUpgrade)
       if (liveWatchdog) clearTimeout(liveWatchdog)
       clearStallTimer()
       stopWatchingPlayback?.()
@@ -441,19 +491,75 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
         streamVideo.load()
       }
     }
-  }, [entityId, previewEntityId, previewAvailable, preferLive, unavailable, streamActive, retryKey, muted])
+  }, [entityId, previewEntityId, previewAvailable, preferLive, unavailable, streamActive, retryKey, muted, canTryLive])
 
   // ── Snapshot polling — solo quando nessun flusso live è disponibile ──
+  // Il backend serve un fotogramma condiviso ogni 10 s (`X-Snapshot-At`): si
+  // interroga ogni 10 s e l'orario mostrato è quello vero del fotogramma.
   useEffect(() => {
     if (!streamActive || unavailable || (mode !== 'snapshot' && mode !== 'error')) return
-    const tick = () => setSnap(`${getCameraProxyUrl(previewEntityId)}?_t=${Date.now()}`)
-    if (mode === 'snapshot') tick()
-    const id = mode === 'snapshot' ? setInterval(tick, 2000) : undefined
+    let cancelled = false
+    let objectUrl = ''
+    const controller = new AbortController()
+    const tick = async () => {
+      try {
+        const response = await fetch(getCameraProxyUrl(previewEntityId), { cache: 'no-store', signal: controller.signal })
+        if (!response.ok) throw new Error('snapshot')
+        const header = response.headers.get('X-Snapshot-At')
+        const blob = await response.blob()
+        if (cancelled) return
+        const next = URL.createObjectURL(blob)
+        if (objectUrl) URL.revokeObjectURL(objectUrl)
+        objectUrl = next
+        setSnap(next)
+        const parsed = header ? Date.parse(header) : Number.NaN
+        setSnapAt(snapshotTime(previewEntity?.attributes?.timestamp, Number.isFinite(parsed) ? parsed : Date.now()))
+      } catch { /* resta l'ultimo fotogramma noto */ }
+    }
+    let interval: ReturnType<typeof setInterval> | undefined
+    const start = mode === 'snapshot' ? setTimeout(() => {
+      void tick()
+      interval = setInterval(() => { void tick() }, snapshotIntervalMs)
+    }, snapshotDelayMs) : undefined
     // Snapshot is a resilient fallback, not a terminal state: periodically ask
     // HA for a fresh signed stream so Ring recovers without closing the panel.
-    const retry = setTimeout(() => setRetryKey((key) => key + 1), LIVE_RETRY_MS)
-    return () => { clearInterval(id); clearTimeout(retry) }
-  }, [mode, previewEntityId, streamActive, unavailable])
+    const retry = canTryLive ? setTimeout(() => setRetryKey((key) => key + 1), LIVE_RETRY_MS) : undefined
+    return () => {
+      cancelled = true
+      controller.abort()
+      clearTimeout(start)
+      clearInterval(interval)
+      clearTimeout(retry)
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [mode, previewEntityId, previewEntity?.attributes?.timestamp, streamActive, unavailable, canTryLive, snapshotIntervalMs, snapshotDelayMs])
+
+  // ── Stato del flusso per badge/etichette (macchina a stati pura) ──
+  const previousMode = useRef<Mode>('connecting')
+  useEffect(() => {
+    const now = Date.now()
+    const wasLive = previousMode.current === 'webrtc' || previousMode.current === 'hls' || previousMode.current === 'mjpeg'
+    previousMode.current = mode
+    if (unavailable || mode === 'error') feedDispatch({ type: 'failure', now })
+    else if (mode === 'paused') feedDispatch({ type: 'pause' })
+    else if (mode === 'webrtc' || mode === 'hls') feedDispatch({ type: 'advance', transport: mode, now })
+    else if (mode === 'mjpeg') { if (mjpegLive) feedDispatch({ type: 'advance', transport: 'mjpeg', now }) }
+    else if (mode === 'snapshot') { feedDispatch({ type: 'start', now }); feedDispatch({ type: 'snapshot', at: snapAt }) }
+    else if (wasLive) feedDispatch({ type: 'failure', now })
+    else feedDispatch({ type: 'start', now })
+  }, [mode, mjpegLive, unavailable, snapAt])
+  useEffect(() => {
+    const timer = setInterval(() => feedDispatch({ type: 'tick', now: Date.now() }), 1_000)
+    return () => clearInterval(timer)
+  }, [])
+  // MJPEG: i frame arrivano finché lo stream è vivo (il backend lo chiude se si ferma o
+  // diventa statico): finché il flusso è aperto l'avanzamento si rinnova a ogni battito.
+  useEffect(() => {
+    if (mode !== 'mjpeg' || !mjpegLive) return
+    const timer = setInterval(() => feedDispatch({ type: 'advance', transport: 'mjpeg', now: Date.now() }), MJPEG_HEARTBEAT_MS)
+    return () => clearInterval(timer)
+  }, [mode, mjpegLive])
+  useEffect(() => { onFeedChange?.(feed) }, [feed, onFeedChange])
 
   const fitClass = fit === 'contain' ? 'object-contain' : 'object-cover'
   const liveVisible = mode === 'webrtc' || mode === 'hls' || (mode === 'mjpeg' && mjpegLive)
@@ -461,7 +567,7 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
   const backdrop = fit === 'contain' ? (snap || placeholder) : ''
 
   return (
-    <div ref={containerRef} className={cn('relative h-full w-full overflow-hidden bg-[#15171c]', className)}>
+    <div ref={containerRef} data-camera-mode={mode} data-camera-feed={feed.kind} className={cn('relative h-full w-full overflow-hidden bg-[#15171c]', className)}>
       {/* Le camere Ring sono spesso più strette del tablet. In modalità contain
           l'intera inquadratura resta visibile e le bande vengono riempite da
           una copia sfocata dello snapshot, senza ritagliare persone o pacchi. */}
@@ -529,15 +635,15 @@ export function CameraStream({ entityId, fit = 'cover', className, muted = true,
         <div className="absolute bottom-2 right-2 h-4 w-4 animate-spin rounded-full border-2 border-white/25 border-t-white/80" aria-hidden="true" />
       )}
 
-      {badge && liveVisible && (
-        <span className="absolute left-2 top-2 z-10 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+      {badge && !priority && feed.kind === 'live' && (
+        <span className="absolute left-2 top-2 z-10 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-xs font-bold tracking-[0.04em] text-white backdrop-blur-sm">
           <span className="camera-live-dot h-1.5 w-1.5 rounded-full bg-[#ff453a]" aria-hidden="true" />
-          Live
+          {cameraFeedLabel(feed)}
         </span>
       )}
-      {badge && mode === 'snapshot' && (
-        <span className="absolute left-2 top-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white/80 backdrop-blur-sm">
-          Foto
+      {badge && !priority && (feed.kind === 'snapshot' || feed.kind === 'lost') && mode !== 'error' && !unavailable && (
+        <span className="absolute left-2 top-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-xs font-bold tracking-[0.04em] text-white/80 backdrop-blur-sm">
+          {cameraFeedLabel(feed)}
         </span>
       )}
 

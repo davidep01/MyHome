@@ -5,7 +5,7 @@ describe('home widget visual sizes', () => {
   it('maps the five persisted sizes to five distinct presentation levels', () => {
     expect(['xs', 'sm', 'md', 'lg', 'wide'].map((size) => widgetVisualSizeFromHomeSize(size as 'xs' | 'sm' | 'md' | 'lg' | 'wide')))
       .toEqual(['XS', 'S', 'M', 'L', 'XL'])
-    expect(getWidgetSizeConfig('XL').valueClass).toBe('text-[36px]')
+    expect(getWidgetSizeConfig('XL').valueClass).toBe('card-value')
     expect(['XS', 'S', 'M', 'L', 'XL'].map((size) => {
       const config = getWidgetSizeConfig(size as 'XS' | 'S' | 'M' | 'L' | 'XL')
       return [config.slots, config.rows]

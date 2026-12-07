@@ -213,7 +213,7 @@ export function MediaDetail({ entity }: { entity: HassEntity }) {
       {/* Remote D-pad (Apple TV / pyatv) */}
       {hasRemote && (
         <div>
-          <p id="media-remote-label" className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">Telecomando</p>
+          <p id="media-remote-label" className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">Telecomando</p>
           <div
             className="mx-auto grid w-[210px] grid-cols-3 grid-rows-3 gap-1.5"
             style={{ gridTemplateAreas: '". up ." "left mid right" ". down ."' }}
@@ -248,7 +248,7 @@ export function MediaDetail({ entity }: { entity: HassEntity }) {
       {/* App / source picker */}
       {sources.length > 0 && (
         <div>
-          <p id="media-source-label" className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">App</p>
+          <p id="media-source-label" className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ink-secondary)]">App</p>
           <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="media-source-label">
             {sources.slice(0, 12).map((source) => (
               <button
@@ -304,7 +304,7 @@ function RemoteBtn({ onClick, Icon, label, disabled }: { onClick: () => void; Ic
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex min-h-11 flex-col items-center gap-1 rounded-[14px] bg-[var(--fill-subtle)] py-2.5 text-[11px] font-semibold text-[var(--ink-secondary)] transition hover:bg-[var(--fill-subtle)] active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex min-h-11 flex-col items-center gap-1 rounded-[14px] bg-[var(--fill-subtle)] py-2.5 text-xs font-semibold text-[var(--ink-secondary)] transition hover:bg-[var(--fill-subtle)] active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
     >
       <Icon size={18} aria-hidden="true" />
       {label}

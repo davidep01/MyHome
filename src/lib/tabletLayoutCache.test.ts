@@ -10,8 +10,10 @@ const valid = {
 afterEach(() => vi.unstubAllGlobals())
 describe('offline layout cache', () => {
   it('requires valid geometry, metadata and projected configuration', () => {
+    expect(validateCachedLayout({ ...valid, schemaVersion: 4 }, 'home')).toBe(true)
     expect(validateCachedLayout(valid, 'home')).toBe(true)
     expect(validateCachedLayout({ schemaVersion: 3 }, 'home')).toBe(false)
+    expect(validateCachedLayout({ schemaVersion: 4 }, 'home')).toBe(false)
     expect(validateCachedLayout(valid, 'other')).toBe(false)
     expect(validateCachedLayout({ ...valid, kiosk: { homeMode: 'broken' } }, 'home')).toBe(false)
     expect(validateCachedLayout({ ...valid, layout: { ...valid.layout, items: { clock: { x: 3, y: 0, w: 1, h: 3 } } } }, 'home')).toBe(false)

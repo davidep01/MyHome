@@ -1,6 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
 import type { EntityType, RoomEntity } from '../../api/backend'
-import { tokens } from '../../design/tokens'
 import { WidgetCardFactory } from './WidgetCardFactory'
 import { widgetVisualSizeFromSpan } from './utils/getWidgetSizeConfig'
 import type { WidgetVisualSize } from './types'
@@ -34,17 +32,11 @@ const SPAN: Record<EntityType, { c: number; r: number }> = {
   valve: { c: 1, r: 1 },
 }
 
-function Tile({ type, children }: { type: EntityType; children: ReactNode }) {
-  const span = SPAN[type] ?? { c: 1, r: 1 }
-  const style: CSSProperties = { gridColumn: `span ${span.c}`, gridRow: `span ${span.r}` }
-  return <div className="min-w-0" style={style}>{children}</div>
-}
-
 function visualSizeForEntity(entity: RoomEntity): WidgetVisualSize {
   return widgetVisualSizeFromSpan(SPAN[entity.type] ?? { c: 1, r: 1 })
 }
 
-/** Renders the right card for a single entity (reused by the editable grid). */
+/** Renders the right card for a single entity. */
 export function EntityCard({
   entity,
   size,
@@ -56,30 +48,4 @@ export function EntityCard({
   preview?: boolean
 }) {
   return <WidgetCardFactory entity={entity} size={size ?? visualSizeForEntity(entity)} className="h-full" isEditing={preview} />
-}
-
-/** Default react-grid-layout footprint (cols≈8 units) per type, derived from SPAN. */
-// eslint-disable-next-line react-refresh/only-export-components
-export function defaultGridSize(type: EntityType): { w: number; h: number } {
-  const s = SPAN[type] ?? { c: 1, r: 1 }
-  return { w: s.c * 2, h: s.r * 2 }
-}
-
-export function WidgetGrid({ entities }: { entities: RoomEntity[] }) {
-  if (entities.length === 0) {
-    return (
-      <div className="col-span-full flex items-center justify-center py-12">
-        <p className="text-sm" style={{ color: tokens.text.tertiary }}>Nessuna entità configurata</p>
-      </div>
-    )
-  }
-  return (
-    <>
-      {entities.map((e) => (
-        <Tile key={e.id} type={e.type}>
-          <EntityCard entity={e} size={visualSizeForEntity(e)} />
-        </Tile>
-      ))}
-    </>
-  )
 }

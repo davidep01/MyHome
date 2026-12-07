@@ -1,0 +1,2 @@
+# File ignorati da git da copiare nei worktree degli agenti (isolation: worktree)
+.env.local

@@ -6,6 +6,7 @@ import { roomGlyph } from '../../../lib/roomIcon'
 import { useRoomsOverview, type RoomOverview } from '../../../hooks/useRoomsOverview'
 import { ACTIVITY_META } from './roomActivity'
 import { cn } from '../../../lib/utils'
+import { roomSummary } from '../../../lib/roomSummary'
 import type { DeviceOverride } from '../../../api/backend'
 
 export interface RoomTarget {
@@ -78,7 +79,7 @@ export function RoomsRow({
             <button
               type="button"
               onClick={onZoomOut}
-              className="tap-target flex min-h-[48px] min-w-[48px] shrink-0 snap-start items-center justify-center rounded-full border border-black/8 bg-white/72 text-[#0066cc] backdrop-blur-xl transition active:scale-95 dark:border-white/10 dark:bg-white/[0.08]"
+              className="tap-target flex min-h-[48px] min-w-[48px] shrink-0 snap-start items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--fill-subtle)] text-[var(--action-blue)] transition active:scale-95"
               aria-label="Apri la panoramica delle stanze"
               title="Panoramica stanze"
             >
@@ -89,11 +90,11 @@ export function RoomsRow({
             <button
               type="button"
               onClick={onHome}
-              className="flex min-h-[48px] shrink-0 snap-start items-center gap-2 rounded-full border border-[#0066cc]/15 bg-[#0066cc]/10 px-4 text-[15px] font-semibold text-[#0066cc] transition active:scale-95 dark:border-[#2997ff]/25 dark:bg-[#2997ff]/15 dark:text-[#64b5ff]"
-              aria-label="Torna alla dashboard Home"
+              className="flex min-h-[48px] shrink-0 snap-start items-center gap-2 rounded-full border border-[var(--hairline)] bg-[var(--fill-subtle)] px-4 text-[15px] font-semibold text-[var(--action-blue)] transition active:scale-95"
+              aria-label="Torna alla Casa"
             >
               <House size={17} aria-hidden="true" />
-              Home
+              Casa
             </button>
           )}
           {rooms.map((room) => (
@@ -127,10 +128,10 @@ function RoomChip({ room, active, onOpen }: { room: RoomOverview; active: boolea
       className={cn(
         'flex min-h-[48px] max-w-[calc(100vw-48px)] shrink-0 snap-start items-center gap-2.5 rounded-full border py-1.5 pl-2 pr-4 text-[15px] font-semibold backdrop-blur-xl transition active:scale-95',
         active
-          ? 'border-[#0066cc]/20 bg-[#0066cc]/12 text-[#0066cc] dark:border-[#2997ff]/25 dark:bg-[#2997ff]/16 dark:text-[#64b5ff]'
-          : 'border-black/8 bg-white/72 text-[#1d1d1f] dark:border-white/10 dark:bg-white/[0.08] dark:text-white',
+          ? 'border-[var(--action-blue)] bg-[var(--fill-muted)] text-[var(--action-blue)]'
+          : 'border-[var(--hairline)] bg-[var(--fill-subtle)] text-[var(--ink)]',
       )}
-      aria-label={`${room.title}, ${room.active > 0 ? `${room.active} dispositivi attivi` : `${room.entityIds.length} dispositivi`}`}
+      aria-label={`${room.title}, ${roomSummary(room)}`}
     >
       <span
         className={cn('flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300', meta && 'ai-active')}
@@ -153,13 +154,9 @@ function RoomChip({ room, active, onOpen }: { room: RoomOverview; active: boolea
           </motion.span>
         </AnimatePresence>
       </span>
-      <span className="min-w-0 max-w-[min(44vw,220px)] truncate">{room.title}</span>
-      <span className={cn(
-        'shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
-        room.active > 0 ? 'bg-[#0066cc]/12 text-[#0066cc] dark:bg-[#2997ff]/15 dark:text-[#64b5ff]' : 'bg-black/[0.06] text-black/40 dark:bg-white/[0.08] dark:text-white/42',
-      )}
-      >
-        {room.active > 0 ? room.active : room.entityIds.length}
+      <span className="flex min-w-0 max-w-[min(44vw,220px)] flex-col items-start text-left">
+        <span className="max-w-full truncate leading-tight">{room.title}</span>
+        <span className={cn('max-w-full truncate text-[12px] font-normal leading-tight', active ? 'text-current' : 'text-[var(--ink-secondary)]')}>{roomSummary(room)}</span>
       </span>
     </button>
   )

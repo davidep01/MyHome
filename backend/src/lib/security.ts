@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
+import { attemptSucceeded, peerKey, reserveAttempt } from './login-limiter.js'
 
 export type ClientContext = 'desktop' | 'tablet' | 'unknown'
 export type AuthRole = 'admin' | 'kiosk'
@@ -166,6 +167,25 @@ export function clientContextFromRequest(
 }
 
 /**
+ * Letture senza cookie per i sensori REST di Home Assistant, che non sanno fare
+ * il login: il codice kiosk (o admin) in `Authorization: Bearer`. Solo GET e
+ * solo i percorsi elencati, che non contengono segreti; stessi limiti di
+ * tentativi del login, così non diventa una scorciatoia per indovinare i codici.
+ */
+const BEARER_READ_PATHS = new Set(['/api/tvos/status'])
+
+function bearerRole(c: Context): AuthRole | null | 'throttled' {
+  if (c.req.method !== 'GET' || !BEARER_READ_PATHS.has(c.req.path)) return null
+  const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('Authorization') ?? '')
+  if (!match) return null
+  const key = peerKey(c)
+  if (!reserveAttempt(key).allowed) return 'throttled'
+  const role = roleForAccessToken(match[1])
+  if (role) attemptSucceeded(key)
+  return role
+}
+
+/**
  * Establishes the trusted role once for every API request. In authenticated
  * deployments the role comes only from the signed HttpOnly session. The legacy
  * client hint is consulted solely in explicitly-open development mode.
@@ -191,9 +211,15 @@ export const authenticateRequest: MiddlewareHandler = async (c, next) => {
         (name) => c.req.query(name) ?? undefined,
       )
     : null
-  const role: AuthRole | null = config.mode === 'required'
+  let role: AuthRole | null = config.mode === 'required'
     ? verifySessionCookie(c.req.raw)
     : hint === 'tablet' ? 'kiosk' : 'admin'
+
+  if (!role && config.mode === 'required') {
+    const bearer = bearerRole(c)
+    if (bearer === 'throttled') return c.json({ error: 'Troppi tentativi. Riprova tra qualche minuto.' }, 429)
+    role = bearer
+  }
 
   if (!role) return c.json({ error: 'Accesso richiesto' }, 401)
   requestRoles.set(c.req.raw, role)

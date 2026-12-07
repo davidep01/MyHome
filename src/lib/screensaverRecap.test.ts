@@ -162,3 +162,12 @@ describe('screensaver recap context', () => {
     })
   })
 })
+
+describe('K08 relè-luce nel recap', () => {
+  it('conta come luce il relè classificato luce negli override', () => {
+    const list = entities(entity('light.a', 'on', { friendly_name: 'A' }), entity('switch.faretti', 'on', { friendly_name: 'Faretti' }))
+    const lights = (input: ReturnType<typeof buildScreensaverRecapInput>) => input.context.find((c) => c.entity_id === 'sensor.recap_luci_accese')?.state
+    expect(lights(buildScreensaverRecapInput(list))).toBe('1')
+    expect(lights(buildScreensaverRecapInput(list, new Date(), [], undefined, { 'switch.faretti': { type: 'light' } }))).toBe('2')
+  })
+})

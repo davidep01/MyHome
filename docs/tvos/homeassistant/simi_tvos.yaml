@@ -1,0 +1,257 @@
+# S.I.M.I. per Apple TV + tvsign — pacchetto Home Assistant
+#
+# Sensori, avvisi e dati per la dashboard (vedi dashboard.yaml accanto).
+# Fonti, entrambe documentate (docs/tvos/README.md § Monitoraggio):
+#   - GET /api/tvos/status della dashboard S.I.M.I.: unisce ciò che l'app sulla
+#     TV legge dal proprio profilo di firma (versione, ultima firma, scadenza)
+#     con l'endpoint pubblico /api/health di tvsign (200 ok, 503 problemi);
+#   - nient'altro: niente webhook (tvsign 1.0.2 non ne ha), niente API private.
+#
+# Installazione:
+#   1. configuration.yaml →  homeassistant:
+#                              packages: !include_dir_named packages
+#   2. copia questo file in /config/packages/simi_tvos.yaml
+#   3. nell'add-on "S.I.M.I. Dashboard" imposta tvsign_url: http://172.30.32.1:8765
+#   4. Strumenti per sviluppatori → Controlla la configurazione → Riavvia
+#
+# Avvisi: passano tutti da script.simi_tvos_avviso (notifica persistente in HA
+# + notify.notify). Per riceverli sul telefono cambia lì il servizio notify.
+
+rest:
+  - resource: http://127.0.0.1:3001/api/tvos/status
+    # 127.0.0.1 vale su Home Assistant OS (HA usa la rete dell'host e l'add-on
+    # pubblica la porta 3001). Altrimenti: http://<ip-della-dashboard>:3001
+    scan_interval: 120
+    timeout: 15
+    # Solo se nell'add-on S.I.M.I. il login è attivo (admin_token impostato):
+    # in secrets.yaml  simi_tvos_authorization: "Bearer <codice kiosk>"
+    # headers:
+    #   Authorization: !secret simi_tvos_authorization
+    sensor:
+      - name: "SIMI Apple TV scadenza firma"
+        unique_id: simi_apple_tv_scadenza_firma
+        icon: mdi:certificate-outline
+        device_class: timestamp
+        value_template: >-
+          {{ value_json.appleTv.signatureExpiresAt
+             if value_json.appleTv and value_json.appleTv.signatureExpiresAt else none }}
+      - name: "SIMI Apple TV ore alla scadenza"
+        unique_id: simi_apple_tv_ore_alla_scadenza
+        icon: mdi:timer-sand
+        unit_of_measurement: h
+        state_class: measurement
+        value_template: >-
+          {{ value_json.appleTv.hoursToExpiry
+             if value_json.appleTv and value_json.appleTv.hoursToExpiry is not none else none }}
+      - name: "SIMI Apple TV ultima firma"
+        unique_id: simi_apple_tv_ultima_firma
+        icon: mdi:draw-pen
+        device_class: timestamp
+        value_template: >-
+          {{ value_json.appleTv.signedAt
+             if value_json.appleTv and value_json.appleTv.signedAt else none }}
+      - name: "SIMI Apple TV versione"
+        unique_id: simi_apple_tv_versione
+        icon: mdi:television-classic
+        value_template: >-
+          {{ value_json.appleTv.appVersion ~ ' (' ~ value_json.appleTv.appBuild ~ ')'
+             if value_json.appleTv and value_json.appleTv.appVersion else none }}
+        json_attributes_path: "$.appleTv"
+        json_attributes: [deviceId, name, model, osVersion, connection, lastSeenAt]
+      - name: "SIMI Apple TV build"
+        unique_id: simi_apple_tv_build
+        icon: mdi:numeric
+        value_template: >-
+          {{ value_json.appleTv.appBuild
+             if value_json.appleTv and value_json.appleTv.appBuild else none }}
+      - name: "SIMI Apple TV ultimo contatto"
+        unique_id: simi_apple_tv_ultimo_contatto
+        icon: mdi:access-point-network
+        device_class: timestamp
+        value_template: >-
+          {{ value_json.appleTv.lastSeenAt if value_json.appleTv else none }}
+      - name: "SIMI tvsign versione"
+        unique_id: simi_tvsign_versione
+        icon: mdi:package-variant
+        value_template: >-
+          {{ value_json.tvsign.version if value_json.tvsign.reachable else none }}
+      - name: "SIMI tvsign problemi"
+        unique_id: simi_tvsign_problemi
+        icon: mdi:alert-circle-outline
+        value_template: >-
+          {{ value_json.tvsign.problems if value_json.tvsign.reachable else none }}
+    binary_sensor:
+      # Acceso = l'app S.I.M.I. è aperta sulla TV e manda l'heartbeat. tvOS
+      # sospende le app chiuse: "spento" vuol dire app chiusa O TV scollegata.
+      - name: "SIMI Apple TV in linea"
+        unique_id: simi_apple_tv_in_linea
+        device_class: connectivity
+        value_template: >-
+          {{ value_json.appleTv.online if value_json.appleTv else none }}
+      - name: "SIMI tvsign raggiungibile"
+        unique_id: simi_tvsign_raggiungibile
+        device_class: connectivity
+        value_template: >-
+          {{ value_json.tvsign.reachable if value_json.tvsign.configured else none }}
+      # /api/health 503: un'app scaduta o in errore vicino alla scadenza, oppure
+      # la sessione Apple da rifare. Il dettaglio è nell'interfaccia di tvsign.
+      - name: "SIMI tvsign problema"
+        unique_id: simi_tvsign_problema
+        device_class: problem
+        value_template: >-
+          {{ (value_json.tvsign.ok == false)
+             if value_json.tvsign.configured and value_json.tvsign.reachable else none }}
+
+input_boolean:
+  simi_apple_tv_sempre_aperta:
+    name: "App S.I.M.I. sempre aperta sulla TV"
+    icon: mdi:television-play
+    # Attivalo solo se la TV mostra S.I.M.I. di continuo: allora "fuori linea"
+    # significa davvero Apple TV scollegata e merita un avviso.
+
+script:
+  simi_tvos_avviso:
+    alias: "S.I.M.I. Apple TV — avviso"
+    mode: queued
+    fields:
+      title:
+        description: Titolo
+      message:
+        description: Testo
+      tag:
+        description: Identificatore (un avviso nuovo sostituisce il precedente con lo stesso tag)
+    sequence:
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "simi_tvos_{{ tag }}"
+      # Cambia in notify.mobile_app_<telefono> per riceverlo sul telefono.
+      - action: notify.notify
+        continue_on_error: true
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+
+automation:
+  - id: simi_tvos_tvsign_problema
+    alias: "S.I.M.I. Apple TV — rinnovo non riuscito o nuovo accesso Apple"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.simi_tvsign_problema
+        to: "on"
+        for: { minutes: 10 }
+    actions:
+      - action: script.simi_tvos_avviso
+        data:
+          tag: tvsign
+          title: "tvsign: serve attenzione"
+          message: >-
+            tvsign segnala {{ states('sensor.simi_tvsign_problemi') }} problema/i: un rinnovo
+            non riuscito o l'Apple Account da ricollegare. Apri tvsign (porta 8765)
+            → Account e Apps per il dettaglio. Scadenza attuale dell'app:
+            {{ as_timestamp(states('sensor.simi_apple_tv_scadenza_firma'), none)
+               | timestamp_custom('%d/%m %H:%M', true, 'sconosciuta') }}.
+
+  - id: simi_tvos_tvsign_risolto
+    alias: "S.I.M.I. Apple TV — tvsign di nuovo a posto"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.simi_tvsign_problema
+        from: "on"
+        to: "off"
+    actions:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: simi_tvos_tvsign
+
+  - id: simi_tvos_tvsign_irraggiungibile
+    alias: "S.I.M.I. Apple TV — tvsign non risponde"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.simi_tvsign_raggiungibile
+        to: "off"
+        for: { minutes: 15 }
+    actions:
+      - action: script.simi_tvos_avviso
+        data:
+          tag: tvsign_down
+          title: "tvsign non risponde"
+          message: >-
+            L'add-on tvsign non risponde da 15 minuti: senza di lui l'app S.I.M.I.
+            sulla TV non viene rinnovata. Controlla l'add-on (Registro) e riavvialo.
+
+  # Scadenza vicina: tvsign rinnova 60 h prima, quindi sotto le 48 h un rinnovo
+  # è già mancato. Il dato è fresco solo con l'app aperta (heartbeat): per
+  # questo serve "in linea"; un'app già scaduta non si apre, e lì scatta il 503 di tvsign.
+  - id: simi_tvos_scadenza_vicina
+    alias: "S.I.M.I. Apple TV — firma in scadenza"
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.simi_apple_tv_in_linea', 'on')
+             and states('sensor.simi_apple_tv_ore_alla_scadenza') | float(999) < 48 }}
+        id: avviso
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.simi_apple_tv_in_linea', 'on')
+             and states('sensor.simi_apple_tv_ore_alla_scadenza') | float(999) < 12 }}
+        id: urgente
+    actions:
+      - action: script.simi_tvos_avviso
+        data:
+          tag: scadenza
+          title: >-
+            {{ 'App Apple TV: scade a breve' if trigger.id == 'urgente' else 'App Apple TV: rinnovo in ritardo' }}
+          message: >-
+            La firma dell'app S.I.M.I. sull'Apple TV scade tra
+            {{ states('sensor.simi_apple_tv_ore_alla_scadenza') | float(0) | round(0) | int }} h
+            ({{ as_timestamp(states('sensor.simi_apple_tv_scadenza_firma'), none)
+                | timestamp_custom('%d/%m %H:%M', true, '?') }}). tvsign non è ancora riuscito a
+            rinnovarla: controlla in tvsign Account (accesso Apple) e Apps.
+            {{ 'Se l\'app è aperta sulla TV, chiudila: tvOS installa il rinnovo solo ad app chiusa.' if trigger.id == 'urgente' else '' }}
+
+  - id: simi_tvos_scollegata
+    alias: "S.I.M.I. Apple TV — TV scollegata"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.simi_apple_tv_in_linea
+        to: "off"
+        for: { minutes: 10 }
+    conditions:
+      - condition: state
+        entity_id: input_boolean.simi_apple_tv_sempre_aperta
+        state: "on"
+    actions:
+      - action: script.simi_tvos_avviso
+        data:
+          tag: offline
+          title: "Apple TV scollegata"
+          message: >-
+            L'app S.I.M.I. sull'Apple TV non si fa sentire da 10 minuti
+            (ultimo contatto {{ as_timestamp(states('sensor.simi_apple_tv_ultimo_contatto'), none)
+            | timestamp_custom('%H:%M', true, '?') }}). La TV è spenta, fuori rete o l'app è stata chiusa.
+
+  - id: simi_tvos_aggiornata
+    alias: "S.I.M.I. Apple TV — aggiornamento completato"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.simi_apple_tv_build
+        not_from: ["unknown", "unavailable"]
+        not_to: ["unknown", "unavailable"]
+    actions:
+      - action: script.simi_tvos_avviso
+        data:
+          tag: aggiornata
+          title: "App Apple TV aggiornata"
+          message: >-
+            L'Apple TV esegue S.I.M.I. {{ states('sensor.simi_apple_tv_versione') }}
+            (prima: build {{ trigger.from_state.state }}). Firma valida fino al
+            {{ as_timestamp(states('sensor.simi_apple_tv_scadenza_firma'), none)
+               | timestamp_custom('%d/%m %H:%M', true, '?') }}.

@@ -59,6 +59,8 @@ systemRouter.post('/home-revisions/:version/restore', async (c) => {
       widgets: revision.home.widgets,
       positions: revision.home.positions,
       order: revision.home.order,
+      // Le revisioni precedenti allo schema 4 non hanno homeView: non la cancellano.
+      ...(revision.home.homeView ? { homeView: revision.home.homeView } : {}),
     }, 'desktop')
     recordHomeRevision(store, previousHome, store.config.home, {
       source: 'rollback',

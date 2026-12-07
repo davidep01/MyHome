@@ -1,6 +1,7 @@
 import type { HassEntities } from 'home-assistant-js-websocket'
 import type { DeviceOverride, EntityType, RoomEntity } from '../../../api/backend'
-import { DOMAIN_TYPE } from '../../../hooks/useDiscoveredEntities'
+import { DOMAIN_TYPE } from '../../../lib/domainTypes'
+import { disambiguateNames, displayName } from '../../../lib/displayName'
 
 /**
  * Costruisce il RoomEntity che WidgetCardFactory si aspetta, partendo da un
@@ -11,6 +12,9 @@ export function makeRoomEntity(
   entityId: string,
   entities: HassEntities,
   overrides?: Record<string, DeviceOverride>,
+  roomName?: string,
+  /** Nomi già resi univoci per la lista (`listCardNames`): precedono la pulizia singola. */
+  names?: Map<string, string>,
 ): RoomEntity {
   const e = entities[entityId]
   const ov = overrides?.[entityId]
@@ -20,7 +24,8 @@ export function makeRoomEntity(
     id: entityId,
     roomId: 'auto',
     entityId,
-    label: ov?.label || (e?.attributes?.friendly_name as string | undefined) || entityId.split('.')[1],
+    // K09: mai l'object id grezzo; con `roomName` il luogo non si ripete nel nome.
+    label: names?.get(entityId) ?? displayName(e, { entityId, label: ov?.label, roomName }),
     type,
     sortOrder: 0,
     icon: ov?.icon,
@@ -30,4 +35,21 @@ export function makeRoomEntity(
 /** true se il dominio ha una card renderizzabile in dashboard. */
 export function isRenderableDomain(entityId: string): boolean {
   return Boolean(DOMAIN_TYPE[entityId.split('.')[0]])
+}
+
+/**
+ * Nomi univoci per le card di UNA lista (Casa, stanza): la pulizia del nome non
+ * può rendere due dispositivi indistinguibili (D4, `disambiguateNames`).
+ */
+export function listCardNames(
+  entityIds: string[],
+  entities: HassEntities,
+  overrides?: Record<string, DeviceOverride>,
+  roomName?: string,
+): Map<string, string> {
+  return disambiguateNames(entityIds.map((entityId) => ({
+    id: entityId,
+    entity: entities[entityId],
+    context: { entityId, label: overrides?.[entityId]?.label, roomName },
+  })))
 }

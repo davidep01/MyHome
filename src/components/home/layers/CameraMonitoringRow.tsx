@@ -4,6 +4,7 @@ import { useEntityStore } from '../../../store/entities'
 import { EntityCard } from '../../widgets/WidgetGrid'
 import { WidgetErrorBoundary } from '../widgets/WidgetErrorBoundary'
 import { makeRoomEntity } from './makeRoomEntity'
+import { CameraBudgetContext, useCameraBudget, useCameraVisibility } from '../../../hooks/useCameraBudget'
 
 const CAMERA_SLOTS = 3
 
@@ -20,8 +21,12 @@ export function CameraMonitoringRow({
 }) {
   const entities = useEntityStore((state) => state.entities)
   const slots = entityIds.slice(0, CAMERA_SLOTS)
+  // Budget flussi: solo alcune camere in video vero, le altre «Istantanea hh:mm».
+  const { visible, observe } = useCameraVisibility()
+  const liveSlots = useCameraBudget(slots, { visible })
 
   return (
+    <CameraBudgetContext.Provider value={liveSlots}>
     <section
       className={`camera-monitoring-row grid h-full min-h-0 overflow-x-auto overscroll-contain ${compact ? 'camera-monitoring-row--compact gap-2.5' : 'gap-3.5'}`}
       style={{ gridTemplateColumns: `repeat(${Math.max(1, slots.length)}, minmax(min(260px, 100%), 1fr))` }}
@@ -31,6 +36,7 @@ export function CameraMonitoringRow({
       {slots.map((entityId, index) => (
         <div
           key={entityId}
+          ref={observe(entityId)}
           className="card-enter h-full min-w-0"
           style={{ '--enter-i': index } as CSSProperties}
         >
@@ -40,5 +46,6 @@ export function CameraMonitoringRow({
         </div>
       ))}
     </section>
+    </CameraBudgetContext.Provider>
   )
 }
