@@ -86,7 +86,8 @@ describe.sequential('GET /api/ha/stream: epoca di avvio e ping config', () => {
       `deadbeef:${seq}`, // altra epoca
       String(seq), // id numerico di un client vecchio
       `${bootId}:${seq}x`,
-      `${bootId.toUpperCase()}:${seq}`,
+      `${bootId.slice(0, 7)}G:${seq}`, // carattere fuori dall'esadecimale minuscolo (deterministico)
+      `${bootId.slice(0, 7)}F:${seq}`, // maiuscola: l'epoca è sempre minuscola
       `${bootId}:`,
       `${bootId}:${'9'.repeat(40)}`, // troppo lungo
       'x'.repeat(5_000),

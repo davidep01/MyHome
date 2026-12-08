@@ -102,3 +102,17 @@ it('stays silent when a hidden (not configured) device goes offline', () => {
   )
   expect(notifications.map((n) => n.entityId)).toEqual(['light.sala'])
 })
+
+it('allarme scattato, sirena e serratura aperta sono avvisi di sicurezza, come in «Adesso»', () => {
+  const alarm = entity('alarm_control_panel.casa', 'triggered', { friendly_name: 'Allarme' })
+  const siren = entity('siren.esterna', 'on', { friendly_name: 'Sirena' })
+  const lock = entity('lock.ingresso', 'unlocked', { friendly_name: 'Ingresso' })
+  const quiet = [entity('alarm_control_panel.b', 'armed_away', {}), entity('siren.b', 'off', {}), entity('lock.b', 'locked', {})]
+  const all = Object.fromEntries([alarm, siren, lock, ...quiet].map((e) => [e.entity_id, e])) as HassEntities
+  const safety = notificationsFromEntities(all).filter((n) => n.type === 'safety')
+  expect(safety.map((n) => [n.entityId, n.message, n.severity])).toEqual([
+    ['alarm_control_panel.casa', 'Allarme in corso', 'critical'],
+    ['siren.esterna', 'Sirena attiva', 'critical'],
+    ['lock.ingresso', 'Serratura aperta', 'warning'],
+  ])
+})

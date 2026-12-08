@@ -24,6 +24,7 @@ vi.mock('../home/LayeredHome', () => ({
 }))
 vi.mock('../../hooks/useTabletLayout', () => ({ useTabletLayout: () => ({ data: { source: 'network' } }) }))
 vi.mock('./useHomeViewConfig', () => ({ useHomeViewConfig: () => ({ favorites: [] }) }))
+vi.mock('./useFavoriteAreaMemory', () => ({ useFavoriteAreaMemory: () => {} }))
 vi.mock('../../hooks/useTileAppearance', () => ({ useTileAppearance: () => ({ appearance: 'auto', tint: 'blue', night: hv.night }) }))
 vi.mock('../../hooks/useKioskPresence', () => ({ useKioskPresence: () => {}, usePresenceDensity: () => 'near' }))
 vi.mock('../../store/ui', () => ({

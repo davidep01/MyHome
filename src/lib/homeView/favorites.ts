@@ -48,6 +48,25 @@ export interface FavoriteSection {
 }
 
 /**
+ * Annota su ogni preferito presente la stanza risolta adesso, così resta nella
+ * sua sezione se un giorno l'entità sparisce. Tocca solo i preferiti risolti
+ * (`areaIdOf` definito): mai cancella una stanza ricordata. `null` = nulla da salvare.
+ */
+export function rememberFavoriteAreas(
+  favorites: readonly HomeFavorite[],
+  areaIdOf: (favoriteId: string) => string | undefined,
+): HomeFavorite[] | null {
+  let changed = false
+  const next = favorites.map((favorite) => {
+    const area = areaIdOf(favorite.id)
+    if (!area || area === OTHER_SECTION || area === favorite.areaId) return favorite
+    changed = true
+    return { ...favorite, areaId: area }
+  })
+  return changed ? next : null
+}
+
+/**
  * Raggruppa i preferiti per stanza. Ordine delle sezioni: prima quelle in
  * `sectionOrder`, poi le altre nell'ordine di prima comparsa, `_other` sempre in
  * fondo. Dentro la sezione resta l'ordine dei preferiti. Sezioni vuote omesse.
@@ -63,7 +82,9 @@ export function groupFavoritesBySection(
   for (const favorite of favorites) {
     if (seen.has(favorite.id)) continue
     seen.add(favorite.id)
-    const area = areaIdOf(favorite.id) || OTHER_SECTION
+    // L'area risolta vince (spostamenti fatti in HA); la stanza ricordata tiene
+    // al suo posto un preferito la cui entità è sparita, senza far scorrere le vicine.
+    const area = areaIdOf(favorite.id) || favorite.areaId || OTHER_SECTION
     const span = favoriteSpan(favorite.size, cols)
     const list = groups.get(area) ?? []
     list.push({ favorite, colSpan: span.cols, rowSpan: span.rows })

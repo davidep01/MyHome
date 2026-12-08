@@ -294,4 +294,30 @@ describe('HomeView v2 Apple TV', () => {
     expect(out.adesso[3]).toMatchObject({ key: 'safety:more', reason: 'Altri 2 avvisi', priority: 0 })
     expect(out.adesso[3].card).toBeUndefined()
   })
+  it('otto sensori di fumo: il riepilogo conta tutti quelli rimasti fuori (oltre il tetto del composer)', () => {
+    const smoke = Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`binary_sensor.fumo_${k}`, entity(`binary_sensor.fumo_${k}`, 'on', { device_class: 'smoke' })]))
+    const out = composeHomeView({ entities: smoke, deviceOverrides: Object.fromEntries(Object.keys(smoke).map((id) => [id, { enabled: true }])),
+      nowMs: NOW, connected: true, homeView: { favorites: [], faces: [] } })
+    expect(out.adesso.map((slot) => slot.key).filter((key) => key !== 'safety:more')).toHaveLength(3)
+    expect(out.adesso[3]).toMatchObject({ key: 'safety:more', reason: 'Altri 5 avvisi' })
+  })
+  it('con le stanze: un preferito sparito resta nella sua sezione e la vicina non avanza', () => {
+    const registry = { areas: [{ area_id: 'sala', name: 'Sala' }, { area_id: 'cucina', name: 'Cucina' }], devices: [], entities: [] } as unknown as Parameters<typeof composeHomeView>[0]['registry']
+    const rooms = {
+      'light.sala_lampada': entity('light.sala_lampada', 'on', { friendly_name: 'Lampada Sala' }),
+      'light.sala_faretti': entity('light.sala_faretti', 'off', { friendly_name: 'Faretti Sala' }),
+      'light.cucina': entity('light.cucina', 'off', { friendly_name: 'Luce Cucina' }),
+    }
+    // La stanza è stata ricordata dal kiosk mentre l'entità c'era (useFavoriteAreaMemory).
+    const homeView = { favorites: [{ id: 'light.sala_lampada', size: 'S' as const, areaId: 'sala' }, { id: 'light.sala_faretti', size: 'S' as const, areaId: 'sala' },
+      { id: 'light.cucina', size: 'S' as const, areaId: 'cucina' }], faces: [] }
+    const before = composeHomeView({ entities: rooms, registry, homeView, nowMs: NOW, connected: true })
+    const { 'light.sala_lampada': _gone, ...rest } = rooms
+    void _gone
+    const after = composeHomeView({ entities: rest, registry, homeView, nowMs: NOW, connected: true })
+    const place = (out: typeof before) => out.sections.flatMap((section) => section.items.map((item) => [section.id, item.entityId, item.col, item.row]))
+    expect(place(before)).toEqual([['sala', 'light.sala_lampada', 0, 0], ['sala', 'light.sala_faretti', 1, 0], ['cucina', 'light.cucina', 0, 0]])
+    expect(place(after)).toEqual(place(before))
+    expect(after.sections[0].title).toBe('Sala')
+  })
 })

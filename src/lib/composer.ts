@@ -444,7 +444,10 @@ export function composeHome(entities: ComposerEntity[], opts: ComposeOptions): C
     seenAreaDomains.add(bucket)
     return true
   })
-  const selected = ordered.slice(0, maxHero)
+  // Le P0 di sicurezza non si tagliano mai: chi conta gli avvisi (Adesso, riepilogo
+  // «Altri N avvisi») deve vederli tutti. Il tetto vale solo per il resto.
+  const safetyCount = ordered.filter((candidate) => candidate.priority === 0).length
+  const selected = ordered.slice(0, Math.max(maxHero, safetyCount))
   // Il canvas kiosk è 3 colonne × 6 sotto-righe. Questi pattern saturano
   // esattamente lo spazio per 1–4 contenuti, evitando card oltre il clipping.
   const fittedSizes: HeroVisualSize[] | undefined = selected.length === 1 ? ['L']

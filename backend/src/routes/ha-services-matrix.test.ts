@@ -92,6 +92,9 @@ describe.sequential('matrice servizi HA × ruolo', () => {
     ['persistent_notification', 'create', { message: 'x' }, false, false],
     ['persistent_notification', 'dismiss_all', {}, false, false],
     ['scene', 'turn_on', scene, true, true],
+    // Aggiornare un'entità forza un polling sull'integrazione: solo la regia.
+    ['homeassistant', 'update_entity', { entity_id: 'sensor.energy' }, true, false],
+    ['homeassistant', 'turn_on', { entity_id: 'light.kitchen' }, true, true],
   ]
 
   for (const [domain, service, body, adminOk, kioskOk] of matrix) {

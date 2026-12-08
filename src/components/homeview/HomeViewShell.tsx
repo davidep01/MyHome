@@ -19,6 +19,7 @@ import { CleanScreenOverlay } from './CleanScreenOverlay'
 import { CLEAN_SCREEN_MS, controlsLabel } from './controlCenterModel'
 import { useNotifications } from '../../hooks/useNotifications'
 import { useHomeViewConfig } from './useHomeViewConfig'
+import { useFavoriteAreaMemory } from './useFavoriteAreaMemory'
 import { WakeShield } from './WakeShield'
 
 interface HomeViewShellProps {
@@ -39,6 +40,7 @@ export function HomeViewShell({ wakeEntityId, settings, forceWake = false }: Hom
   const config = useHomeViewConfig(layout, true)
   const deviceId = useMemo(() => getKioskDeviceId(), [])
   const guest = useGuestMode()
+  useFavoriteAreaMemory(layout, guest)
   const { appearance, tint, night } = useTileAppearance(config, deviceId)
   // Il foglio «Aspetto» vale solo per l'azzeramento in cui è stato aperto: in `dim` si chiude da solo.
   const [customizeAt, setCustomizeAt] = useState<number | null>(null)

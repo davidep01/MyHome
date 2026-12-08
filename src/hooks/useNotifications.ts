@@ -51,6 +51,17 @@ export function notificationsFromEntities(
         continue
       }
 
+      // Stesse P0 del composer: ciò che «Adesso» riassume in «Altri N avvisi» si ritrova qui.
+      if (entityId.startsWith('alarm_control_panel.') && entity.state === 'triggered') {
+        notifications.push({ id: `safety-${entityId}`, type: 'safety', title: entityName(entity), message: 'Allarme in corso', entityId, severity: 'critical' })
+      }
+      if (entityId.startsWith('siren.') && entity.state === 'on') {
+        notifications.push({ id: `safety-${entityId}`, type: 'safety', title: entityName(entity), message: 'Sirena attiva', entityId, severity: 'critical' })
+      }
+      if (entityId.startsWith('lock.') && entity.state === 'unlocked') {
+        notifications.push({ id: `lock-${entityId}`, type: 'safety', title: entityName(entity), message: 'Serratura aperta', entityId, severity: 'warning' })
+      }
+
       const deviceClass = String(entity.attributes?.device_class ?? '')
       if (
         entityId.startsWith('binary_sensor.')

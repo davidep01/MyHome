@@ -240,6 +240,8 @@ export interface HomeFavorite {
   /** entityId oppure `group:<id>` */
   id: string
   size: FavoriteSize
+  /** Stanza ricordata: tiene il preferito nella sua sezione anche se l'entità sparisce da HA. */
+  areaId?: string
 }
 export type FaceKind = 'homeModular' | 'modular' | 'clock' | 'photos' | 'weather' | 'calendar' | 'homeCamera'
 export type ModularWidget = 'clock' | 'weather' | 'calendar' | 'waste' | 'energy' | 'timer' | 'media' | `sensor:${string}`

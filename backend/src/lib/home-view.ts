@@ -69,6 +69,9 @@ function stringList(
   return [...value] as string[]
 }
 
+/** Area HA (slug) ricordata per un preferito; `_other` non è un'area. */
+const AREA_ID = /^(?!_other$)[A-Za-z0-9_-]{1,64}$/
+
 function isFavoriteId(id: string): boolean {
   return isEntityId(id) || GROUP_FAVORITE.test(id)
 }
@@ -162,7 +165,10 @@ export function validateHomeView(input: unknown, options: ValidateHomeViewOption
     }
     if (favoriteIds.has(raw.id)) return fail(`Preferito duplicato: ${raw.id}`)
     favoriteIds.add(raw.id)
-    favorites.push({ id: raw.id, size: raw.size })
+    if (raw.areaId !== undefined && (typeof raw.areaId !== 'string' || !AREA_ID.test(raw.areaId))) {
+      return fail(`Stanza del preferito non valida: ${raw.id}`)
+    }
+    favorites.push(typeof raw.areaId === 'string' ? { id: raw.id, size: raw.size, areaId: raw.areaId } : { id: raw.id, size: raw.size })
   }
 
   if (!Array.isArray(input.faces)) return fail('Quadranti mancanti o non validi')
