@@ -48,9 +48,6 @@ final class AppModel {
     private(set) var selectedPlayerId: String?
     private var lastCommandedPlayerId: String?
     private var layout: JSONValue?
-    private var faceWeather: JSONValue?
-    private var faceCalendar: JSONValue?
-    private var facePhotos: JSONValue?
     private var registry: JSONValue?
     private var usage: JSONValue = .object([:])
     private var lastInteractionAt: Double = 0
@@ -76,7 +73,6 @@ final class AppModel {
     }
     var guestModeEntityId: String? { layout?["kiosk"]?["guestModeEntityId"]?.string }
     var guestMode: Bool { kernel?.guestMode(entityId: guestModeEntityId, entity: guestModeEntityId.flatMap { entities[$0] }) ?? false }
-    var preferredFaceId: String? { layout?["homeView"]?["devices"]?[deviceId]?["startFaceId"]?.string }
     var deviceId: String { settings.deviceId }
     var doorbells: [JSONValue] { layout?["doorbells"]?.array ?? [] }
     var dashboardName: String? { layout?["dashboardName"]?.string }
@@ -345,7 +341,6 @@ final class AppModel {
             let input = KernelHomeInput(
                 entities: raw,
                 homeView: layout?["homeView"], groups: layout?["groups"], deviceId: deviceId, guestMode: guestMode,
-                weather: faceWeather, calendar: guestMode ? nil : faceCalendar, photos: guestMode ? nil : facePhotos,
                 deviceOverrides: layout?["deviceOverrides"],
                 hiddenEntities: layout?["hiddenEntities"]?.array?.compactMap(\.string) ?? [],
                 doorbells: layout?["doorbells"],
@@ -374,13 +369,6 @@ final class AppModel {
         while !Task.isCancelled {
             if seconds % 60 == 0 {
                 await sendHeartbeat()
-                if let client {
-                    faceWeather = try? await client.get("/api/weather/current")
-                    if !guestMode {
-                        faceCalendar = try? await client.get("/api/calendar")
-                        facePhotos = try? await client.get("/api/screensaver")
-                    } else { faceCalendar = nil; facePhotos = nil }
-                }
                 if seconds > 0, let client, let next = try? await client.homeLayout(), next != layout {
                     layout = next
                     scheduleCompose()

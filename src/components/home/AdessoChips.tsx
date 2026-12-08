@@ -11,8 +11,12 @@ import type { DeviceOverride } from '../../api/backend'
 import { isPersonalEntity } from '../../lib/guestMode'
 import { useGuestMode } from '../../hooks/useGuestMode'
 
-/** Fascia informativa: le palesate non entrano mai fra i preferiti. */
-export function AdessoBand({ composed, overrides, hidden = [] }: { composed: ComposedHomeView; overrides?: Record<string, DeviceOverride>; hidden?: string[] }) {
+/**
+ * Voci dinamiche «Adesso» (palesate, attività, «di solito a quest'ora»): chip a
+ * larghezza fissa che stanno in coda alla striscia, dopo il separatore. Non
+ * occupano mai spazio sopra i preferiti: la griglia non si sposta quando compaiono.
+ */
+export function AdessoChips({ composed, overrides, hidden = [] }: { composed: ComposedHomeView; overrides?: Record<string, DeviceOverride>; hidden?: string[] }) {
   const entities = useEntityStore((s) => s.entities)
   const guest = useGuestMode()
   const now = useSharedNow()
@@ -24,12 +28,12 @@ export function AdessoBand({ composed, overrides, hidden = [] }: { composed: Com
     exclude: new Set([...hidden, ...Object.keys(entities).filter((id) => overrides?.[id]?.hero === 'never' || (guest && isPersonalEntity(entities[id] ?? id)))]),
   })
   if (!items.length) return null
-  return <section aria-label="Adesso" className="hv-adesso">
-    <h2 className="hv-home-heading">Adesso</h2>
-    <div className="hv-adesso-items">{items.map((item) => <button type="button" className="hv-adesso-item" key={item.key} disabled={!item.entityId}
+  return <>
+    <span className="hv-strip-label">Adesso</span>
+    {items.map((item) => <button type="button" className="hv-chip hv-chip-adesso" key={item.key} disabled={!item.entityId}
       onClick={() => item.entityId && useUIStore.getState().setSelectedEntity(item.entityId)}>
       <span>{item.entityId ? overrides?.[item.entityId]?.label ?? displayName(entities[item.entityId]) : item.group?.label ?? 'Attenzione'}</span>
       <small>{item.reason}</small>
-    </button>)}</div>
-  </section>
+    </button>)}
+  </>
 }

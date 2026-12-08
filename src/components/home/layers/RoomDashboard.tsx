@@ -12,11 +12,14 @@ export function RoomDashboard({
   room,
   overrides,
   cameraStreamsEnabled = false,
+  camerasSuspended = false,
 }: {
   room: RoomOverview
   overrides?: Record<string, DeviceOverride>
   /** Le camere Ring vengono montate soltanto dopo il comando esplicito in status bar. */
   cameraStreamsEnabled?: boolean
+  /** Notte: fila montata con lo stesso ingombro, senza flussi. */
+  camerasSuspended?: boolean
 }) {
   const entities = useEntityStore((state) => state.entities)
   const cameraIds = selectDashboardCameraIds(entities, {
@@ -30,7 +33,7 @@ export function RoomDashboard({
   const hasCameras = !guest && cameraStreamsEnabled && cameraIds.length > 0
   return <section className="hv-home-content">
     <h2 className="hv-home-heading">{room.title}</h2>
-    {hasCameras && <CameraMonitoringRow entityIds={cameraIds} overrides={overrides} />}
+    {hasCameras && <CameraMonitoringRow entityIds={cameraIds} overrides={overrides} suspended={camerasSuspended} />}
     {deviceIds.length > 0 ? <FavoritesSections favorites={deviceIds.map((id) => ({ id, size: 'M' }))} overrides={overrides} />
       : !hasCameras && <p className="hv-home-empty">Nessun dispositivo disponibile in questa stanza</p>}
   </section>

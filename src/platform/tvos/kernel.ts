@@ -1,5 +1,5 @@
 import type { HassEntity } from 'home-assistant-js-websocket'
-import type { AppConfig, DeviceOverride, DoorbellDevice, EntityType, HomeViewConfig, FaceConfig, EntityGroup, LinkedCalendarEvent } from '../../api/backend'
+import type { AppConfig, DeviceOverride, DoorbellDevice, EntityType, HomeViewConfig, EntityGroup } from '../../api/backend'
 import type { HAArea, HADevice, HAEntityReg } from '../../api/ha-registry'
 import { bentoCardSize, bentoLayout } from '../../lib/bentoHome'
 import { recordUsage, usageScore, type UsageMap } from '../../lib/cardUsage'
@@ -24,10 +24,8 @@ import {
   type CameraContext, type CameraFeedEvent, type CameraFeedState, type CameraSlotCandidate,
 } from '../../lib/cameraFeed'
 import { artworkPendingUrl, artworkReduce, type ArtworkEvent, type ArtworkState } from '../../lib/artworkLoader'
-import { activeFaces, faceLayout } from '../../lib/homeView/faces'
 import { groupFavoritesBySection } from '../../lib/homeView/favorites'
 import { seedHomeView } from '../../lib/homeView/seed'
-import { buildModularWidgets } from '../../lib/homeView/modularWidgets'
 import { isPersonalEntity, isGuestModeActive } from '../../lib/guestMode'
 import type { HeroPriority } from '../../lib/composer'
 import { buildCategories } from '../../lib/homeView/categories'
@@ -76,9 +74,6 @@ export interface TvHomeInput {
   groups?: EntityGroup[]
   deviceId?: string
   guestMode?: boolean
-  weather?: { temp: number; description: string; city?: string }
-  calendar?: { events: LinkedCalendarEvent[] }
-  photos?: { photos: { url: string }[] }
 }
 
 export type TvCardSize = 'S' | 'M' | 'L' | 'XL'
@@ -562,23 +557,10 @@ export interface TvFavoriteSection {
   rows: number
   items: (TvHeroSlot & { row: number; col: number; rowSpan: number })[]
 }
-export interface TvFaceModel {
-  id: string
-  kind: FaceConfig['kind']
-  style?: string
-  title: string
-  cols: number
-  rows: number
-  slots: TvHeroSlot[]
-  cameraIds: string[]
-  widgets: { id: string; title: string; value: string; entityId?: string }[]
-  photoUrl?: string
-}
 export interface TvHomeViewOutput extends TvHomeOutput {
   sections: TvFavoriteSection[]
   adesso: TvHeroSlot[]
   categories: ReturnType<typeof buildCategories>
-  faces: TvFaceModel[]
   appearance: { mode: string; tint: string }
   guestMode: boolean
   scenes: TvCard[]
@@ -593,7 +575,7 @@ export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
   const areas = areaResolver(input.registry, entities, input.deviceOverrides)
   const config = input.homeView ?? seedHomeView({ entityIds: Object.keys(entities), deviceOverrides: input.deviceOverrides,
     groupIds: input.groups?.map((group) => group.id),
-    learnedOrder: base.hero.flatMap((s) => s.entityId ? [s.entityId] : []), cameraIds: base.cameras })
+    learnedOrder: base.hero.flatMap((s) => s.entityId ? [s.entityId] : []) })
   const groups = new Map((input.groups ?? []).map((group) => [`group:${group.id}`, group]))
   const groupMembers = (id: string) => (groups.get(id)?.entityIds ?? []).filter((member) => entities[member])
   const exists = (id: string) => Boolean(entities[id]) || groupMembers(id).length > 0
@@ -635,27 +617,8 @@ export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
   const adesso = buildAdesso({ hero: base.hero, surfaced: (base.surfaced ?? []).map((s) => ({ ...s, surfaced: 'on' as const })),
     usual: guest ? [] : usualNow(input.usage ?? {}, input.nowMs), exclude: suggestionExcluded })
     .flatMap((item) => item.entityId && entities[item.entityId] ? [cardSlot(item.entityId, 'S', item.reason)] : [])
-  const titles: Record<FaceConfig['kind'], string> = { homeModular: 'Casa', modular: 'Modular', clock: 'Orologio', photos: 'Cornice', weather: 'Meteo', calendar: 'Agenda', homeCamera: 'Videocamere' }
-  const faces = activeFaces(config, input.deviceId).flatMap((face): TvFaceModel[] => {
-    if (guest && ['photos', 'calendar', 'homeCamera'].includes(face.kind)) return []
-    if (face.kind === 'weather' && !input.weather) return []
-    if (face.kind === 'calendar' && !input.calendar?.events.length) return []
-    if (face.kind === 'photos' && !input.photos?.photos.length) return []
-    const ids = (face.slots ?? validFavorites.map((f) => f.id)).filter(exists).slice(0, 6)
-    const cameraIds = (face.cameraIds ?? base.cameras).filter((id) => base.cameras.includes(id))
-    const grid = faceLayout('wide', face.kind, face.kind === 'homeCamera' ? cameraIds.length : ids.length)
-    const widgetIds = face.kind === 'modular' ? (face.widgets ?? ['clock', 'weather', 'media', 'energy']).slice(0, 4)
-      : face.kind === 'weather' ? ['weather'] : face.kind === 'calendar' ? ['calendar'] : []
-    return [{ id: face.id, kind: face.kind, style: face.style, title: titles[face.kind], ...grid,
-      slots: face.kind === 'homeModular' ? ids.map((id) => cardSlot(id)) : [], cameraIds,
-      widgets: buildModularWidgets({ widgets: widgetIds as FaceConfig['widgets'], entities, now: input.nowMs, guest,
-        weather: input.weather, events: input.calendar?.events }).map((widget) => ({ id: widget.id, title: widget.label,
-          value: [widget.value, widget.detail].filter(Boolean).join(' · '), ...(widget.entityId ? { entityId: widget.entityId } : {}) })),
-      ...(face.kind === 'photos' ? { photoUrl: input.photos?.photos[Math.floor(input.nowMs / 60_000) % (input.photos?.photos.length || 1)]?.url } : {}) }]
-  })
-  if (!faces.length) faces.push({ id: 'guest-clock', kind: 'clock', title: 'Orologio', cols: 1, rows: 1, slots: [], cameraIds: [], widgets: [] })
   const prefs = input.deviceId ? config.devices?.[input.deviceId] : undefined
-  return { ...base, sections, adesso, categories: buildCategories(entities, input.deviceOverrides), faces,
+  return { ...base, sections, adesso, categories: buildCategories(entities, input.deviceOverrides),
     guestMode: guest, appearance: { mode: prefs?.appearance ?? config.appearance ?? 'auto', tint: prefs?.tint ?? config.tint ?? 'blue' },
     scenes: Object.values(entities).filter((e) => /^(scene|script)\./.test(e.entity_id) && input.deviceOverrides?.[e.entity_id]?.enabled === true)
       .map((e) => describeTvCard(e, e.entity_id, input.deviceOverrides?.[e.entity_id], areas.areaNameOf(e.entity_id), input.nowMs)) }

@@ -13,31 +13,26 @@
  */
 
 export type PresenceMode = 'near' | 'far' | 'dim' | 'off'
-export type PresenceSurface = 'face' | 'home'
 
 export interface PresenceConfig {
   /** Secondi senza tocchi/segnali prima di `far`. */
   nearSeconds: number
   /** `screensaver.idleSeconds`: secondi senza tocchi prima di `dim`. */
   idleSeconds: number
-  /** Secondi senza tocchi prima di tornare dalla Casa al quadrante. */
-  returnToFaceSeconds: number
 }
 
-export const DEFAULT_PRESENCE_CONFIG: PresenceConfig = { nearSeconds: 45, idleSeconds: 180, returnToFaceSeconds: 120 }
+export const DEFAULT_PRESENCE_CONFIG: PresenceConfig = { nearSeconds: 45, idleSeconds: 180 }
 
 export function presenceConfig(partial?: Partial<PresenceConfig>): PresenceConfig {
   const pick = (value: number | undefined, fallback: number) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback)
   return {
     nearSeconds: pick(partial?.nearSeconds, DEFAULT_PRESENCE_CONFIG.nearSeconds),
     idleSeconds: pick(partial?.idleSeconds, DEFAULT_PRESENCE_CONFIG.idleSeconds),
-    returnToFaceSeconds: pick(partial?.returnToFaceSeconds, DEFAULT_PRESENCE_CONFIG.returnToFaceSeconds),
   }
 }
 
 export interface PresenceState {
   mode: PresenceMode
-  surface: PresenceSurface
   /** Epoch ms dell'ultimo tocco. */
   lastTouchAt: number
   /** Epoch ms dell'ultimo tocco o segnale di prossimità. */
@@ -56,10 +51,9 @@ export type PresenceEvent =
   | { type: 'screenOn'; at: number }
   /** Allerta critica o camera a schermo pieno: forza `near`. */
   | { type: 'forceWake'; at: number }
-  | { type: 'navigate'; at: number; surface: PresenceSurface }
 
 export function initialPresence(at: number): PresenceState {
-  return { mode: 'near', surface: 'face', lastTouchAt: at, lastSignalAt: at }
+  return { mode: 'near', lastTouchAt: at, lastSignalAt: at }
 }
 
 /** Il primo tocco in `far`/`dim`/`off` sveglia soltanto: non aziona la tessera sotto il dito. */
@@ -94,20 +88,15 @@ export function presenceReducer(state: PresenceState, event: PresenceEvent, conf
       return state.mode === 'near' ? { ...state, lastSignalAt: event.at } : wake(state, event.at, false)
     case 'screenOff':
       return { ...state, mode: 'off' }
-    case 'navigate':
-      return { ...state, surface: event.surface, lastTouchAt: event.at }
     case 'tick': {
       if (state.mode === 'off') return state
       const idleMs = event.at - state.lastTouchAt
       const quietMs = event.at - Math.max(state.lastTouchAt, state.lastSignalAt)
       let mode = state.mode
-      let surface = state.surface
       // Un solo passo per tick: near → far, poi (al tick dopo) far → dim.
       if (mode === 'near') { if (quietMs >= config.nearSeconds * 1000) mode = 'far' }
       else if (mode === 'far' && idleMs >= config.idleSeconds * 1000 && !event.presenceHeld) mode = 'dim'
-      if (mode === 'dim') surface = 'face'
-      if (surface === 'home' && idleMs >= config.returnToFaceSeconds * 1000) surface = 'face'
-      return mode === state.mode && surface === state.surface ? state : { ...state, mode, surface }
+      return mode === state.mode ? state : { ...state, mode }
     }
   }
 }

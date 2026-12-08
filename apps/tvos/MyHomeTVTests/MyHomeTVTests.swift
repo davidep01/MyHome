@@ -172,7 +172,6 @@ struct HomeViewTests {
         #expect(result.apiVersion == 2)
         #expect(result.sections?.first?.items.count == 1)
         #expect(result.sections?.first?.items.first?.rowSpan == 2)
-        #expect(result.faces?.map(\.kind) == ["clock"])
         #expect(result.appearance?.renderingMode == .tinted(.lavender))
     }
 

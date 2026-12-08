@@ -1,5 +1,5 @@
 import type { HomeViewConfig } from '../api/backend'
-import type { PresenceMode, PresenceSurface } from './kioskPresence'
+import type { PresenceMode } from './kioskPresence'
 
 /** Isteresi, senza ripiego sull'orologio: un sensore assente non attiva la notte. */
 export function nightByLux(previous: boolean, lux: number | null): boolean {
@@ -7,6 +7,6 @@ export function nightByLux(previous: boolean, lux: number | null): boolean {
   return previous ? lux <= 25 : lux < 10
 }
 
-export function nightRendering(enabled: HomeViewConfig['night'], darkRoom: boolean, mode: PresenceMode, surface: PresenceSurface): boolean {
-  return enabled !== 'off' && darkRoom && surface === 'face' && (mode === 'far' || mode === 'dim')
+export function nightRendering(enabled: HomeViewConfig['night'], darkRoom: boolean, mode: PresenceMode): boolean {
+  return enabled !== 'off' && darkRoom && (mode === 'far' || mode === 'dim')
 }

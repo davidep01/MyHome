@@ -29,13 +29,13 @@ Dashboard domotica personale per **Home Assistant**, estetica **Apple "Liquid Gl
 
 | Contesto | Dispositivo | Shell | Scopo |
 |---|---|---|---|
-| **Kiosk** | Tablet Android a muro (Fully Kiosk) | `KioskShell` → `HomeViewShell` (§4.7) | Quadranti, app Casa, Centro di controllo; sempre acceso, touch |
+| **Kiosk** | Tablet Android a muro (Fully Kiosk) | `KioskShell` → `HomeViewShell` (§4.7) | Una sola Casa a geometria fissa, Centro di controllo; sempre acceso, touch |
 | **Desktop / Regia** | Browser desktop | `DesktopShell` | Regia in 5 viste: Stato, Entità, Funzioni, Memoria, Sistema |
 | **Apple TV** | Apple TV 4K, tvOS ≥ 26 | app nativa SwiftUI `apps/tvos` | La home del kiosk sul televisore, Siri Remote; distribuita con tvsign (§4.6) |
 
 La home si **auto-configura** dallo stream live di HA (entità raggruppate per dominio/area). Zero setup manuale per l'utente finale.
 
-**Funzioni distintive:** [HomeView](docs/HOMEVIEW_ADR_2026-12-07.md) con quadranti sfogliabili, app Casa e Centro di controllo. La Casa raggruppa i preferiti per stanza in ordine e taglia scelti dall'utente, mostra le categorie disponibili e raccoglie in Adesso le allerte, le attività, le card che si palesano e i suggerimenti d'uso. Il primo tablet salva via CAS il seme derivato dall'ordine appreso. Presenza `near/far/dim/off`, modalità ospiti condivisa tramite HA, aspetti delle tessere, timeline e campanello a schermo intero.
+**Funzioni distintive:** una sola Casa a geometria fissa (niente quadranti dal 2026-12-08, vedi §4.7) e Centro di controllo. La Casa raggruppa i preferiti per stanza in ordine e taglia scelti dall'utente, mostra le categorie disponibili e raccoglie in Adesso le allerte, le attività, le card che si palesano e i suggerimenti d'uso. Il primo tablet salva via CAS il seme derivato dall'ordine appreso. Presenza `near/far/dim/off`, modalità ospiti condivisa tramite HA, aspetti delle tessere, timeline e campanello a schermo intero.
 
 ---
 
@@ -77,7 +77,7 @@ npm --prefix backend run typecheck
 
 ### 4.1 Shell e routing
 `AppShell` (`src/components/layout/AppShell.tsx`) sceglie la shell dal **pathname**:
-- `/kiosk`, `/tablet`, `/dashboard` **oppure** non-desktop → `KioskShell` → `HomeViewShell` → {`FaceCarousel`, `LayeredHome` (app Casa), `ControlCenter`}.
+- `/kiosk`, `/tablet`, `/dashboard` **oppure** non-desktop → `KioskShell` → `HomeViewShell` → {`LayeredHome` (la Casa), `ControlCenter`}.
 - Resto su desktop → `DesktopShell` = **la regia, 5 viste**: Stato (`/`), Entità (`/entities`), Funzioni (`/functions`), Memoria (`/memoria`, HOME AI CORE), Sistema (`/system`); alias legacy `/settings`→Sistema. Il controllo della casa da desktop è il kiosk stesso (`/kiosk`, linkato in sidebar).
 - La vista attiva (`useUIStore().activeView`) è **sincronizzata bidirezionalmente con l'URL** (`useViewRouting` in `AppShell.tsx` + `VIEW_PATHS`/`viewFromPath` in `src/store/ui.ts`): deep-link, back/forward e refresh funzionano. Nessun router library (scelta deliberata).
 
@@ -126,7 +126,7 @@ Modulo **osserva → impara → propone**, mai esegue. Docs complete in [docs/ho
 - **Distribuzione**: add-on `ha-addon-tvsign/` (tvsign 1.0.2 fissato per digest) firma con Apple Account gratuito e rinnova da solo; `apps/tvos/scripts/build-ipa.sh` + `deploy.sh` dal Mac (release GitHub `tvos-v*` o upload). Monitoraggio HA: `docs/tvos/homeassistant/`. Verifica: `xcodebuild … -destination 'generic/platform=tvOS Simulator' build`.
 
 ### 4.7 Kiosk HomeView (`src/components/homeview/`)
-`HomeViewShell` → `FaceCarousel` (quadranti, `faceRegistry.ts`), `LayeredHome` (app Casa), `ControlCenter`; ogni gesto ha un pulsante equivalente. Presenza `near/far/dim/off` in `src/lib/kioskPresence.ts`: fuori da `near` il primo tocco sveglia soltanto (`WakeShield`). Persistenza in `HomeConfig.homeView` via `PUT /api/layout/home` (CAS; il kiosk scrive solo il proprio sottoinsieme, vedi `backend/src/lib/home-view.ts`). Comandi: `src/store/commands.ts`; disponibilità: `cardAvailability.ts`; ospiti: `useGuestMode` e `guestMode.ts`; camere: `cameraFeed.ts` + cache snapshot backend. Dettagli: [ADR](docs/HOMEVIEW_ADR_2026-12-07.md) §1–§6, [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [COMPONENT_INVENTORY.md](docs/COMPONENT_INVENTORY.md).
+`HomeViewShell` → `LayeredHome` (la Casa), `ControlCenter`. **Niente quadranti (decisione utente 2026-12-08, supera l'ADR su questo punto).** La Casa ha quattro regioni a dimensione fissa: header 64px (ora, capsula di stato, bottone Centro di controllo) · striscia 56px (chip categorie stabili, poi «Adesso» dinamico, bottone «Modifica») · regione principale, l'unica che scorre (preferiti, stanza o categoria) · riga stanze. **Regola: un tocco cambia solo il contenuto della tessera, mai la sua posizione né quella delle vicine; nulla sopra i preferiti cambia altezza per lo stato dei dispositivi.** Il reset (chiude dettaglio, Centro, stanza/categoria, scroll in cima) avviene solo entrando in `dim`. Presenza `near/far/dim/off` in `src/lib/kioskPresence.ts`: fuori da `near` il primo tocco sveglia soltanto (`WakeShield`). Persistenza in `HomeConfig.homeView` via `PUT /api/layout/home` (CAS; il kiosk scrive solo il proprio sottoinsieme, vedi `backend/src/lib/home-view.ts`). Comandi: `src/store/commands.ts`; disponibilità: `cardAvailability.ts`; ospiti: `useGuestMode` e `guestMode.ts`; camere: `cameraFeed.ts` + cache snapshot backend. Dettagli: [ADR](docs/HOMEVIEW_ADR_2026-12-07.md) §1–§6, [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [COMPONENT_INVENTORY.md](docs/COMPONENT_INVENTORY.md).
 
 ---
 
@@ -193,7 +193,7 @@ Il logo è la **scimmietta con le cuffie** (master: [docs/brand/simi-logo-master
 Font: `-apple-system, "SF Pro Display/Text", Inter, system-ui`. Body **17px** (mai 16), line-height 1.47, tracking negativo. Pesi **300/400/600** — il **500 non esiste**.
 
 ### Griglia — una sola, la bento
-Il composer (`src/lib/composer.ts`, `homeComposition.ts`) alimenta Adesso; per i **preferiti** ordine e taglia (S 1×1, M 2×1, L 2×2, `FAVORITE_SPAN`) sono dell'utente e fissi; quadranti: `faceLayout()` in `src/lib/homeView/faces.ts`. Card entità in bento (`auto-fill`, `row dense`; footprint in `docs/DESIGN_SYSTEM.md`).
+Il composer (`src/lib/composer.ts`, `homeComposition.ts`) alimenta Adesso; per i **preferiti** ordine e taglia (S 1×1, M 2×1, L 2×2, `FAVORITE_SPAN`) sono dell'utente e fissi; Card entità in bento (`auto-fill`, `row dense`; footprint in `docs/DESIGN_SYSTEM.md`).
 
 La Casa e le stanze condividono la bento. I campi della griglia precedente restano leggibili per migrazione e restore.
 
@@ -209,7 +209,7 @@ La Casa e le stanze condividono la bento. I campi della griglia precedente resta
 - **Pannello contestuale** aperto **on-demand** (chevron/click su card): controlli specifici per tipo. Su desktop pannello dx (spring `x:16→0`); su mobile/kiosk → `GlassSheet` centrato/bottom.
 - **HA-down** (`ConnectionOverlay`): overlay frosted, `WifiOff` pulse, "Riprova adesso", grace **2s**, auto-chiusura su reconnect.
 - **Campanello** (`DoorbellAlert`): fullscreen nero, stream WebRTC→MJPEG, auto-dismiss 60s, talk-back se disponibile.
-- **Aspetto widget**: Automatico, Trasparente o Tinta con cinque tinte. Nei quadranti `far` e `dim`, la notte automatica usa la lettura in lux e applica il rosso monocromatico via token. Foto e video si sospendono nei quadranti notturni.
+- **Aspetto widget**: Automatico, Trasparente o Tinta con cinque tinte. In `far` e `dim`, la notte automatica usa la lettura in lux e applica il rosso monocromatico via token. Di notte le videocamere restano al loro posto ma sospese (nessun flusso).
 - **Kiosk:** presenza `near/far/dim/off` (§4.7; `dim` dopo 180 s di quiete), anti-burn-in (`kiosk-burnin-shift`), niente pinch-zoom, wake lock.
 - **Perf mode** (`perf-lite`): su GPU deboli / `prefers-reduced-transparency` disattiva blur e animazioni ambient (sostituite da superficie frosted solida).
 
@@ -217,7 +217,7 @@ La Casa e le stanze condividono la bento. I campi della griglia precedente resta
 Tap = azione primaria · Press = `scale(0.985–0.95)` · Long-press = sblocco serrature · Click card clima/luce = pannello contestuale. **Tutte** le azioni HA sono **ottimistiche** con rollback.
 
 ### Regole "DA NON FARE"
-❌ Gradienti decorativi di sfondo (solo parchment `#f5f5f7`) · ❌ Ombre su card/bottoni (solo glow funzionale clima; deroga: l'elemento **a fuoco** sull'Apple TV) · ❌ Secondo colore brand · ❌ Peso 500 · ❌ Toggle per serrature · ❌ Mostrare in modo permanente entità non configurate (la visibilità è **opt-in**: si sceglie nel wizard; unica eccezione, le card che si **palesano**: un dispositivo comandabile o un'apertura che si accende/cambia stato compare finché è acceso e per 10 minuti dopo, mai sensori, videocamere, entità escluse in HA o marcate "Mai") · ❌ Video live fuori dalla tendina videocamere, dal quadrante Videocamere, dal campanello e (TV) dalla sezione Telecamere della prima schermata, sempre entro il budget camere; nelle tessere solo istantanee · ❌ Gesti senza pulsante equivalente · ❌ Significato affidato solo al colore · ❌ Switch iOS nelle tessere · ❌ Chiavi API nel bundle frontend · ❌ Introdurre una quarta geometria di griglia.
+❌ Gradienti decorativi di sfondo (solo parchment `#f5f5f7`) · ❌ Ombre su card/bottoni (solo glow funzionale clima; deroga: l'elemento **a fuoco** sull'Apple TV) · ❌ Secondo colore brand · ❌ Peso 500 · ❌ Toggle per serrature · ❌ Mostrare in modo permanente entità non configurate (la visibilità è **opt-in**: si sceglie nel wizard; unica eccezione, le card che si **palesano**: un dispositivo comandabile o un'apertura che si accende/cambia stato compare nella striscia «Adesso» finché è acceso e per 10 minuti dopo, mai sensori, videocamere, entità escluse in HA o marcate "Mai") · ❌ Video live fuori dalla tendina videocamere, dalla riga videocamere della Casa, dal campanello e (TV) dalla sezione Telecamere della prima schermata, sempre entro il budget camere; nelle tessere solo istantanee · ❌ Gesti senza pulsante equivalente · ❌ Significato affidato solo al colore · ❌ Switch iOS nelle tessere · ❌ Chiavi API nel bundle frontend · ❌ Introdurre una quarta geometria di griglia.
 
 ---
 
@@ -279,7 +279,7 @@ Backend (config/layout) ──SSE config──▶ useConfigSync ──▶ refetc
 - [ ] `GET /api/health` restituisce `200` nel container finale e il volume `/data` sopravvive al restart.
 - [ ] Backup esportato con `secretsIncluded:false`; restore conserva token e URL HA locali.
 - [ ] Animazioni solo `transform`/`opacity`; rispettano reduced-motion / perf-lite.
-- [ ] Se cambia la geometria (bento, preferiti, quadranti): aggiornati `src/lib/homeView/*` **e** `docs/DESIGN_SYSTEM.md` **e** questo file (la compatibilità backup resta in `home-layout.ts`).
+- [ ] Se cambia la geometria (bento, preferiti, regioni della Casa): aggiornati `src/lib/homeView/*` **e** `docs/DESIGN_SYSTEM.md` **e** questo file (la compatibilità backup resta in `home-layout.ts`).
 
 ---
 

@@ -8,13 +8,6 @@
 .hv-favorites-sections { display: grid; gap: 20px; }
 .kiosk-bento.hv-favorites-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: clamp(120px, 15vh, 160px); gap: 14px; min-height: 0; align-content: start; }
 .hv-favorite { min-width: 0; min-height: 0; height: 100%; }
-.hv-adesso { margin-bottom: 20px; }
-.hv-adesso-items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.hv-adesso-item { min-height: 72px; min-width: 44px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 12px; border-radius: var(--radius-inner); background: var(--fill-subtle); color: var(--ink); text-align: left; overflow-wrap: anywhere; font-size: 17px; }
-.hv-adesso-item small { font-size: 13px; color: var(--ink-secondary); }
-.hv-categories { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.hv-category { flex: 1 1 120px; min-height: 64px; display: flex; flex-direction: column; align-items: flex-start; padding: 10px 14px; border-radius: var(--radius-inner); background: var(--fill-subtle); color: var(--ink); font-size: 17px; }
-.hv-category small { font-size: 13px; color: var(--ink-secondary); }
 .hv-editor-list { display: grid; gap: 12px; }
 .hv-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius-inner); background: var(--fill-subtle); }
 .hv-editor-name { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; font-size: 17px; color: var(--ink); }
@@ -22,10 +15,27 @@
 .hv-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 899px), (orientation: portrait) {
   .kiosk-bento.hv-favorites-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hv-adesso-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
   .kiosk-bento.hv-favorites-grid { grid-template-columns: minmax(0, 1fr); }
   .hv-favorite { grid-column: auto !important; }
-  .hv-adesso-items { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Regione principale: l'unica che scorre; header, striscia e stanze hanno altezza fissa. */
+.hv-main { min-height: 0; overflow: hidden; }
+
+/* Striscia: categorie (stabili) poi «Adesso» (dinamico), una sola riga a scorrimento orizzontale.
+   Altezza fissa, vuota o piena; le chip hanno larghezza fissa: niente si sposta quando il testo cambia. */
+.hv-strip { display: flex; height: 56px; min-width: 0; align-items: center; gap: 12px; }
+.hv-strip-scroll { display: flex; flex: 1 1 0; min-width: 0; height: 100%; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+.hv-strip-scroll::-webkit-scrollbar { display: none; }
+.hv-chip { display: flex; flex: 0 0 auto; width: 156px; height: 48px; min-width: 44px; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0 12px; border-radius: var(--radius-inner); background: var(--fill-subtle); color: var(--ink); text-align: left; font-size: 15px; line-height: 20px; }
+.hv-chip > span, .hv-chip > small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hv-chip small { font-size: 13px; line-height: 16px; color: var(--ink-secondary); }
+.hv-chip:disabled { opacity: 1; }
+.hv-chip:active { transform: scale(0.97); }
+.hv-chip-adesso { width: 184px; background: var(--fill-muted); }
+.hv-strip-label { flex: 0 0 auto; display: flex; height: 32px; align-items: center; padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--hairline-strong); font-size: 13px; font-weight: 600; color: var(--ink-secondary); }
+.hv-strip-edit { flex: 0 0 auto; }
+[data-render-mode='night'] .hv-chip, [data-render-mode='night'] .hv-strip-edit { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .hv-chip:active { transform: none; } }

@@ -1,5 +1,6 @@
 import type { FavoriteSize, HomeFavorite } from '../../api/backend'
-import type { SizeClass } from './faces'
+/** Classe della superficie: orizzontale ampia, orizzontale bassa (1024×600), verticale. */
+export type SizeClass = 'wide' | 'short' | 'tall'
 
 /**
  * Preferiti della Casa — geometria e sezioni, PURE (ADR HomeView §2–3).

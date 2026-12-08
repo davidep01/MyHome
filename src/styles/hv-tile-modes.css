@@ -88,10 +88,8 @@ html.perf-lite [data-tile-appearance='clear'] .widget-card-shell { background: v
   background: var(--hv-night-bg);
 }
 [data-render-mode='night'] .widget-card-shell { border-color: transparent; backdrop-filter: none; }
-[data-render-mode='night'] .widget-card-shell *,
-[data-render-mode='night'] .hv-weather-icon * { animation: none !important; }
-[data-render-mode='night'] .hv-weather-icon * { color: var(--hv-night-primary); }
+[data-render-mode='night'] .widget-card-shell * { animation: none !important; }
 [data-render-mode='night'] .widget-card-has-media img,
 [data-render-mode='night'] .widget-card-media img,
 [data-render-mode='night'] .widget-card-media video { display: none; }
-[data-render-mode='night'] .hv-pill, [data-render-mode='night'] .hv-icon-button { background: transparent; }
+[data-render-mode='night'] .hv-icon-button { background: transparent; }

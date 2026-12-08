@@ -36,15 +36,10 @@ describe('seedHomeView', () => {
     expect(seed.favorites.map((f) => f.id)).toEqual(['light.b', 'light.a', 'group:g1'])
   })
 
-  it('quadranti iniziali', () => {
+  it('nessun quadrante: la casa è una sola, `faces` resta vuoto per compatibilità', () => {
     const overrides = ov(...Array.from({ length: 8 }, (_, i) => `light.l${i}`))
-    const base = { entityIds: Object.keys(overrides), deviceOverrides: overrides, learnedOrder: [] }
-    const minimal = seedHomeView(base)
-    expect(minimal.faces.map((f) => f.kind)).toEqual(['homeModular', 'clock', 'weather'])
-    expect(minimal.faces[0].slots).toHaveLength(6)
-    expect(minimal.faces[1].style).toBe('digital')
-    const full = seedHomeView({ ...base, hasPhotos: true, cameraIds: ['camera.1', 'camera.2', 'camera.3', 'camera.4', 'camera.5'] })
-    expect(full.faces.map((f) => f.kind)).toEqual(['homeModular', 'clock', 'photos', 'homeCamera', 'weather'])
-    expect(full.faces[3].cameraIds).toHaveLength(4)
+    const seed = seedHomeView({ entityIds: Object.keys(overrides), deviceOverrides: overrides, learnedOrder: [] })
+    expect(seed.faces).toEqual([])
+    expect(seed.favorites).toHaveLength(8)
   })
 })

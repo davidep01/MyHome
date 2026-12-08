@@ -242,13 +242,12 @@ describe('HomeView v2 Apple TV', () => {
     const next = composeHomeView({ ...input, nowMs: NOW + 100_000, usage: {}, entities: { ...entities, 'light.a': entity('light.a', 'on') } })
     expect(next.sections[0].items.map((item) => item.key)).toEqual(first.sections[0].items.map((item) => item.key))
   })
-  it('ospiti: niente persone, camere, foto, agenda o suggerimenti personali', () => {
+  it('ospiti: niente persone, camere o suggerimenti personali', () => {
     const out = composeHomeView({ entities, deviceOverrides: overrides, guestMode: true, nowMs: NOW, connected: true,
       homeView: { favorites: [{ id: 'person.davide', size: 'S' }, { id: 'light.a', size: 'S' }],
         faces: [{ id: 'p', kind: 'photos' }, { id: 'c', kind: 'homeCamera' }, { id: 'a', kind: 'calendar' }] } })
     expect(out.sections.flatMap((section) => section.items.map((item) => item.entityId))).toEqual(['light.a'])
     expect(out.cameras).toEqual([])
-    expect(out.faces.map((face) => face.kind)).toEqual(['clock'])
     expect(JSON.stringify(out)).not.toContain('person.davide')
   })
   it('preferenze per dispositivo e gruppi: stessa fonte della casa', () => {
@@ -257,15 +256,13 @@ describe('HomeView v2 Apple TV', () => {
       homeView: { favorites: [{ id: 'group:salotto', size: 'M' }], faces: [{ id: 'home', kind: 'homeModular' }, { id: 'clock', kind: 'clock' }],
         appearance: 'clear', devices: { tv: { faceIds: ['clock'], appearance: 'tinted', tint: 'sage' } } } })
     expect(out.appearance).toEqual({ mode: 'tinted', tint: 'sage' })
-    expect(out.faces.map((face) => face.id)).toEqual(['clock'])
     expect(out.sections[0].items[0].card).toMatchObject({ title: 'Salotto', state: '1 acceso' })
     expect(out.sections[0].items[0].card?.primary).toBeUndefined()
   })
-  it('Modular usa il modello puro condiviso e filtra Agenda per gli ospiti', () => {
-    const out = composeHomeView({ entities, nowMs: NOW, connected: true, guestMode: true,
-      homeView: { favorites: [], faces: [{ id: 'm', kind: 'modular', widgets: ['clock', 'calendar', 'weather'] }] },
-      weather: { temp: 20.5, description: 'Sereno', city: 'Sirolo' } })
-    expect(out.faces[0].widgets.map((widget) => widget.id)).toEqual(['clock', 'weather'])
-    expect(out.faces[0].widgets[1]).toMatchObject({ title: 'Sirolo', value: '20,5° · Sereno' })
+  it('i quadranti salvati nei dati legacy non producono più nulla: la TV ha solo la home', () => {
+    const out = composeHomeView({ entities, deviceOverrides: overrides, nowMs: NOW, connected: true,
+      homeView: { favorites: [{ id: 'light.a', size: 'S' }], faces: [{ id: 'm', kind: 'modular', widgets: ['clock', 'weather'] }, { id: 'c', kind: 'clock' }] } })
+    expect(out).not.toHaveProperty('faces')
+    expect(out.sections[0].items.map((item) => item.entityId)).toEqual(['light.a'])
   })
 })

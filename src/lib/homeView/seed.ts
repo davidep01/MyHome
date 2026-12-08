@@ -1,6 +1,5 @@
-import type { DeviceOverride, FaceConfig, FavoriteSize, HomeFavorite, HomeViewConfig } from '../../api/backend'
+import type { DeviceOverride, FavoriteSize, HomeFavorite, HomeViewConfig } from '../../api/backend'
 import { isDashboardCardEntity } from '../entityVisibility'
-import { HOME_MODULAR_MAX_CELLS } from './faces'
 
 /**
  * Seme della Home View (ADR HomeView §2.4) — PURO. Trasforma ciò che il tablet
@@ -8,8 +7,6 @@ import { HOME_MODULAR_MAX_CELLS } from './faces'
  * al primo avvio nulla cambia di posto. L'ordine appreso arriva già calcolato:
  * qui non si legge `localStorage` né si ricalcola il rank.
  */
-
-export const SEED_CAMERA_LIMIT = 4
 
 export interface SeedInput {
   /** Entità note (id), in un ordine qualsiasi: si filtrano con `isDashboardCardEntity`. */
@@ -21,10 +18,6 @@ export interface SeedInput {
   learnedOrder: readonly string[]
   /** Span bento attuale della tessera (1 = singola, 2 = doppia), se noto. */
   currentSpanOf?: (favoriteId: string) => number | undefined
-  /** `screensaver.source` ha foto. */
-  hasPhotos?: boolean
-  /** Videocamere selezionate per la dashboard (`selectDashboardCameraIds`). */
-  cameraIds?: readonly string[]
 }
 
 const OVERRIDE_SIZE: Record<NonNullable<DeviceOverride['cardSize']>, FavoriteSize> = { XS: 'S', S: 'S', M: 'M', L: 'L', XL: 'L' }
@@ -52,13 +45,7 @@ export function seedHomeView(input: SeedInput): HomeViewConfig {
     size: favoriteSizeFor(id, deviceOverrides, input.currentSpanOf),
   }))
 
-  const faces: FaceConfig[] = [
-    { id: 'face-home', kind: 'homeModular', slots: favorites.slice(0, HOME_MODULAR_MAX_CELLS).map((f) => f.id) },
-    { id: 'face-clock', kind: 'clock', style: 'digital' },
-  ]
-  if (input.hasPhotos) faces.push({ id: 'face-photos', kind: 'photos' })
-  const cameraIds = (input.cameraIds ?? []).slice(0, SEED_CAMERA_LIMIT)
-  if (cameraIds.length > 0) faces.push({ id: 'face-cameras', kind: 'homeCamera', cameraIds })
-  faces.push({ id: 'face-weather', kind: 'weather' })
-  return { favorites, faces }
+  // Niente quadranti (2026-12-08): la casa è una sola. `faces` resta vuoto per
+  // compatibilità con il formato salvato e con i backup.
+  return { favorites, faces: [] }
 }

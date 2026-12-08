@@ -99,7 +99,7 @@ export function ControlCenter({ onClose, onCleanScreen, onCustomize }: { onClose
 
       <section className="hv-cc-section" aria-label="Preferenze">
         <GuestModeButton />
-        {onCustomize && <button className="hv-cc-action" onClick={onCustomize}>Personalizza · Aspetto widget</button>}
+        {onCustomize && <button className="hv-cc-action" onClick={onCustomize}>Aspetto della casa</button>}
       </section>
       <ScreenSection onCleanScreen={() => { onClose(); onCleanScreen() }} />
     </div>

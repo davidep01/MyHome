@@ -321,3 +321,15 @@ Decisioni: [HOMEVIEW_ADR_2026-12-07.md](HOMEVIEW_ADR_2026-12-07.md) (D1 pression
 **Residui aperti**: clima spento senza un comando «Accendi» evidente in M; meteo L senza previsione; energia M senza informazione aggiuntiva (trend/kWh oggi); allarme inserito con tono neutro; sensori senza «da quanto»; scrim videocamere da verificare su fotogrammi chiari reali; nome lungo troncato in coda nel clima S; tessere TV non ridisegnate (solo icone e modello). Arricchimento artwork da servizi esterni (TMDB, API di streaming) non implementato: richiede chiavi e una scelta esplicita sulla privacy.
 
 **Evidenze**: scatti prima/finale in `output/widget-lab-2026-12-07/` (locale, non versionato).
+
+## Una sola Casa: quadranti rimossi, geometria fissa (2026-12-08)
+
+Richiesta: «togli i quadranti, voglio solo una home ben strutturata; quando clicco su un widget non deve fuggire».
+
+**Cause della "fuga" trovate:** (1) dopo 120 s sulla Casa la shell tornava ai quadranti chiudendo il dettaglio aperto; (2) la fascia «Adesso» stava sopra i preferiti e cresceva quando un tocco accendeva qualcosa (card palesate, uso appreso), spingendo giù la griglia sotto il dito; (3) il banner «Attiva audio allarmi» era in flusso e spostava tutta la Casa di ~84px; (4) sull'Apple TV «Adesso» (card 440×260 sopra i preferiti) comandava direttamente il dispositivo, quindi la voce a fuoco poteva sparire.
+
+**Fatto (kiosk):** shell con la sola Casa a quattro regioni fisse (header 64px con bottone Centro di controllo, striscia 56px con chip categorie e «Adesso» a larghezza fissa, regione principale scorrevole, stanze); via quadranti, carosello, pallini, gesti dai bordi, `returnToFaceSeconds`; reset solo entrando in `dim`; foglio «Aspetto della casa» senza campi quadranti; banner audio galleggiante in basso con token.
+**Fatto (kernel/TV):** il kernel non emette più `faces` e non riceve più meteo/agenda/foto (la TV smette di scaricarli ogni minuto); seme con `faces: []`; eliminati `faces.ts` e `modularWidgets.ts`; TV senza scheda Quadranti, categorie e «Adesso» in una `StatusStrip` ad altezza fissa dove «Adesso» apre il dettaglio.
+**Compatibilità:** il backend accetta ancora `faces`/`returnToFaceSeconds` nei dati e nei backup; vengono ignorati.
+**Verifiche:** lint, `npm test`, `build:all`, typecheck backend, `xcodebuild` build e build-for-testing; screenshot del kiosk reale 1280×800 light/dark in `output/home-redesign-2026-12-08/` (solo navigazione, nessun comando a casa).
+**Aperti:** prova sul tablet e sulla TV reali; con il database di sviluppo non c'erano preferiti né categorie, quindi la griglia preferiti dentro la nuova struttura non è stata vista a schermo; nuova release `tvos-v*` per portare la TV aggiornata.
