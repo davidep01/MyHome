@@ -129,7 +129,7 @@ struct ControlsPage: View {
                         else if let id = info.entityIds.first { sheet = DetailID(id: id) }
                     } label: { Text([info.title, info.detail].compactMap { $0 }.joined(separator: " · ")) }
                 }
-                Text("Aspetto widget e quadranti si personalizzano dal tablet o dalla regia.")
+                Text("L’aspetto dei widget si personalizza dal tablet o dalla regia.")
                     .font(SIMIFont.body).foregroundStyle(palette.inkSecondary)
                 if !model.guestMode { Button("Impostazioni", systemImage: "gearshape") { settings = true } }
             }.padding(60).frame(maxWidth: .infinity, alignment: .leading)

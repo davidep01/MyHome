@@ -63,7 +63,7 @@ export function withVisibility(previous: ReadonlySet<string>, entityId: string, 
 /**
  * Quali tessere sono davvero in vista (IntersectionObserver condiviso). `observe(id)`
  * restituisce il ref callback da mettere sul contenitore della camera. Con `enabled`
- * false (quadrante non in primo piano) nessuna camera risulta in vista.
+ * false (fila non in primo piano o sospesa) nessuna camera risulta in vista.
  */
 export function useCameraVisibility(enabled = true): {
   visible: ReadonlySet<string>
