@@ -250,12 +250,18 @@ final class AppModel {
         return count
     }
 
+    /// Stati arrivati dal ripiego REST. `/api/ha/states` è un proxy diretto verso HA:
+    /// se risponde, HA è raggiungibile e l'avviso «non raggiungibile» deve sparire.
+    func applyPolledStates(_ states: [JSONValue]) {
+        replaceAll(states)
+        transport = .poll
+        offlineSince = nil
+        haConnected = true
+    }
+
     private func pollOnce(client: BackendClient) async {
         do {
-            let states = try await client.states()
-            replaceAll(states)
-            transport = .poll
-            offlineSince = nil
+            applyPolledStates(try await client.states())
         } catch {
             transport = .offline
             if offlineSince == nil { offlineSince = Date() }
@@ -381,11 +387,31 @@ final class AppModel {
     }
 
     /// Ricarica il layout della casa (poll ogni 60 s e ping `config` dello stream).
-    private func reloadLayout() async {
-        guard let client, let next = try? await client.homeLayout(), next != layout else { return }
-        layout = next
-        scheduleCompose()
+    /// Le richieste sono in fila: un ping che arriva durante un ricaricamento ne chiede un
+    /// altro DOPO, così una risposta vecchia non può mai arrivare per ultima e sovrascrivere la nuova.
+    func reloadLayout() async {
+        if layoutReloading { layoutReloadAgain = true; return }
+        layoutReloading = true
+        defer { layoutReloading = false }
+        repeat {
+            layoutReloadAgain = false
+            let fetch = layoutFetcher ?? { [client] in
+                guard let client else { throw BackendError.invalidServer }
+                return try await client.homeLayout()
+            }
+            if let next = try? await fetch(), next != layout {
+                layout = next
+                scheduleCompose()
+            }
+        } while layoutReloadAgain
     }
+
+    /// Solo per i test: sostituisce `client.homeLayout()`.
+    var layoutFetcher: (() async throws -> JSONValue)?
+    private var layoutReloading = false
+    private var layoutReloadAgain = false
+    /// Ultimo layout applicato (letto dai test).
+    var currentLayout: JSONValue? { layout }
 
     /// Scadenze che maturano col tempo (card che si palesano, riordino a home ferma),
     /// heartbeat della flotta, config e registry aggiornati.
