@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HeroSlot } from '../composer'
-import { ADESSO_MAX, buildAdesso } from './adesso'
+import { ADESSO_MAX, SAFETY_MORE_KEY, buildAdesso } from './adesso'
 
 const slot = (id: string, extra: Partial<HeroSlot> = {}): HeroSlot => ({ key: id, entityId: id, priority: 4, reason: 'x', ...extra })
 const usual = (id: string) => ({ entityId: id, evidence: 5, share: 0.8 })
@@ -38,5 +38,31 @@ describe('buildAdesso', () => {
 
   it('le slot non palesate non entrano come palesate', () => {
     expect(buildAdesso({ surfaced: [slot('light.a')] })).toEqual([])
+  })
+
+  it('oltre il tetto gli avvisi di sicurezza non spariscono: l’ultimo posto li riassume', () => {
+    const items = buildAdesso({ hero: ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => slot(`lock.${x}`, { priority: 0 })) })
+    expect(items).toHaveLength(ADESSO_MAX)
+    expect(items.slice(0, 3).map((i) => i.entityId)).toEqual(['lock.a', 'lock.b', 'lock.c'])
+    expect(items[3]).toEqual({ key: SAFETY_MORE_KEY, kind: 'safety', reason: 'Altri 3 avvisi' })
+  })
+
+  it('con un avviso oltre il tetto il riepilogo conta anche quello che sostituisce', () => {
+    const items = buildAdesso({ hero: ['a', 'b', 'c', 'd', 'e'].map((x) => slot(`lock.${x}`, { priority: 0 })) })
+    expect(items[3].reason).toBe('Altri 2 avvisi')
+  })
+
+  it('se a restare fuori sono solo voci non di sicurezza, nessun riepilogo', () => {
+    const items = buildAdesso({
+      hero: [slot('alarm.a', { priority: 0 })],
+      surfaced: ['a', 'b', 'c', 'd'].map((x) => slot(`light.${x}`, { surfaced: 'on' })),
+    })
+    expect(items.map((i) => i.key)).not.toContain(SAFETY_MORE_KEY)
+    expect(items.map((i) => i.entityId)).toEqual(['alarm.a', 'light.a', 'light.b', 'light.c'])
+  })
+
+  it('esattamente il tetto di avvisi: tutti visibili, nessun riepilogo', () => {
+    const items = buildAdesso({ hero: ['a', 'b', 'c', 'd'].map((x) => slot(`lock.${x}`, { priority: 0 })) })
+    expect(items.map((i) => i.entityId)).toEqual(['lock.a', 'lock.b', 'lock.c', 'lock.d'])
   })
 })

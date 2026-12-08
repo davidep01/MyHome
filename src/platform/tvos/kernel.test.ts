@@ -265,4 +265,33 @@ describe('HomeView v2 Apple TV', () => {
     expect(out).not.toHaveProperty('faces')
     expect(out.sections[0].items.map((item) => item.entityId)).toEqual(['light.a'])
   })
+  it('un preferito la cui entità manca resta al suo posto, non disponibile, e le vicine non si spostano', () => {
+    const homeView = { favorites: [{ id: 'light.b', size: 'M' as const }, { id: 'light.sparita', size: 'S' as const }, { id: 'light.a', size: 'S' as const }], faces: [] }
+    const withAll = composeHomeView({ entities: { ...entities, 'light.sparita': entity('light.sparita', 'on') }, deviceOverrides: overrides, homeView, nowMs: NOW, connected: true })
+    const missing = composeHomeView({ entities, deviceOverrides: overrides, homeView, nowMs: NOW, connected: true })
+    const place = (out: typeof withAll) => out.sections.flatMap((section) => section.items.map((item) => [item.entityId, item.col, item.row]))
+    expect(place(missing)).toEqual(place(withAll))
+    const gone = missing.sections.flatMap((section) => section.items).find((item) => item.entityId === 'light.sparita')
+    expect(gone?.card?.isActive).toBe(false)
+    expect(gone?.card?.availabilityText).toBeTruthy()
+  })
+  it('un preferito nascosto dall’utente esce, uno solo assente no', () => {
+    const out = composeHomeView({ entities, deviceOverrides: overrides, hiddenEntities: ['light.a'], nowMs: NOW, connected: true,
+      homeView: { favorites: [{ id: 'light.a', size: 'S' }, { id: 'light.sparita', size: 'S' }], faces: [] } })
+    expect(out.sections.flatMap((section) => section.items.map((item) => item.entityId))).toEqual(['light.sparita'])
+  })
+  it('ospiti: un preferito personale assente non ricompare come tessera non disponibile', () => {
+    const out = composeHomeView({ entities: {}, deviceOverrides: overrides, guestMode: true, nowMs: NOW, connected: true,
+      homeView: { favorites: [{ id: 'person.ospite', size: 'S' }, { id: 'camera.ingresso', size: 'S' }], faces: [] } })
+    expect(out.sections.flatMap((section) => section.items)).toEqual([])
+  })
+  it('gli avvisi di sicurezza in eccedenza arrivano alla TV come riepilogo senza card', () => {
+    const smoke = Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((x) => [`binary_sensor.fumo_${x}`, entity(`binary_sensor.fumo_${x}`, 'on', { device_class: 'smoke' })]))
+    const out = composeHomeView({ entities: smoke, deviceOverrides: Object.fromEntries(Object.keys(smoke).map((id) => [id, { enabled: true }])),
+      nowMs: NOW, connected: true, homeView: { favorites: [], faces: [] } })
+    expect(out.adesso).toHaveLength(4)
+    expect(out.adesso.slice(0, 3).every((slot) => slot.card)).toBe(true)
+    expect(out.adesso[3]).toMatchObject({ key: 'safety:more', reason: 'Altri 2 avvisi', priority: 0 })
+    expect(out.adesso[3].card).toBeUndefined()
+  })
 })
