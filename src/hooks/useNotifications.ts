@@ -4,7 +4,7 @@ import type { HassEntities } from 'home-assistant-js-websocket'
 import { useEntityStore } from '../store/entities'
 import { entityName } from '../components/widgets/utils/mapEntityToWidgetCard'
 import { isRelevantUnavailableEntity } from '../lib/entityCuration'
-import { isNight } from '../lib/composer'
+import { isNight, OPENING_CLASSES } from '../lib/composer'
 import { useDashboardEntityCuration } from './useDashboardEntityCuration'
 import { useTabletLayout } from './useTabletLayout'
 import { isConfiguredEntity } from '../lib/entityVisibility'
@@ -20,7 +20,6 @@ export interface HANotification {
   severity: 'critical' | 'warning' | 'info'
 }
 
-const OPENING_CLASSES = new Set(['door', 'window', 'garage_door', 'opening'])
 
 export function notificationsFromEntities(
   entities: HassEntities,
@@ -92,7 +91,7 @@ export function notificationsFromEntities(
           id: `opening-${entityId}`,
           type: 'safety',
           title: entityName(entity),
-          message: 'Porta o finestra aperta',
+          message: deviceClass === 'gate' ? 'Cancello aperto' : 'Porta o finestra aperta',
           entityId,
           severity: 'warning',
         })

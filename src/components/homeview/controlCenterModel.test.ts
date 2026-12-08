@@ -26,4 +26,9 @@ describe('Centro di controllo: modello', () => {
     expect(visibleNotifications(safety, new Set())).toHaveLength(GROUP_PREVIEW)
     expect(visibleNotifications(safety, new Set(['safety'])).map((x) => x.entityId).sort()).toEqual(Object.keys(entities).sort())
   })
+  it('un cancello aperto di notte, che «Adesso» conta fra gli avvisi, è anche nel Centro', () => {
+    const gate = { entity_id: 'binary_sensor.cancello', state: 'on', attributes: { device_class: 'gate' }, last_changed: '', last_updated: '', context: { id: '', parent_id: null, user_id: null } }
+    const [safety] = groupNotifications(notificationsFromEntities({ [gate.entity_id]: gate } as HassEntities))
+    expect(safety.items).toEqual([expect.objectContaining({ entityId: 'binary_sensor.cancello', message: 'Cancello aperto' })])
+  })
 })

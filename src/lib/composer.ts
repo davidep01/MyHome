@@ -76,7 +76,8 @@ export interface ComposeOptions {
   maxHero?: number
 }
 
-const OPENING_CLASSES = new Set(['door', 'window', 'garage_door', 'opening', 'gate'])
+/** Classi di apertura: condivise con le notifiche, così ciò che «Adesso» riassume si ritrova nel Centro. */
+export const OPENING_CLASSES: ReadonlySet<string> = new Set(['door', 'window', 'garage_door', 'opening', 'gate'])
 const DANGER_CLASSES = new Set(['smoke', 'gas', 'carbon_monoxide', 'moisture', 'safety'])
 const ACTIVE_HVAC = new Set(['heating', 'cooling', 'drying'])
 const BUSY_STATES = new Set(['cleaning', 'returning', 'mowing', 'opening', 'closing'])

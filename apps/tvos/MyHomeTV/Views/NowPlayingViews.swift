@@ -19,6 +19,8 @@ final class ArtworkModel {
     private var revision: String?
     /// Solo per i test: sostituisce la rete.
     var loader: ((ArtworkRequest) async -> UIImage?)?
+    /// Solo per i test: richieste concluse (anche quelle scartate perché tardive).
+    private(set) var settledRequests = 0
 
     /// Richiesta immutabile: contenuto, sorgente, URL finale e chiave di cache sono fissati
     /// PRIMA di partire, così una risposta tardiva non si salva mai sotto la revisione corrente.
@@ -105,12 +107,13 @@ final class ArtworkModel {
             guard let self else { return }
             let image: UIImage?
             if let loader = self.loader { image = await loader(request) } else { image = await self.load(request) }
+            defer { self.settledRequests += 1 }
             if self.inFlight == request { self.inFlight = nil }
-            if let image { self.remember(image, for: request.cacheKey) }
-            // Revisione cambiata nel frattempo: la copertina resta in cache sotto la SUA chiave
-            // e non si annuncia; la richiesta della revisione nuova è già partita.
+            // Revisione cambiata nel frattempo: la risposta è scartata, nemmeno messa in cache
+            // (con un tetto di tre immagini potrebbe espellere la copertina corrente).
             guard request.cacheKey == self.cacheKey(for: request.source) else { return }
-            if image != nil {
+            if let image {
+                self.remember(image, for: request.cacheKey)
                 self.dispatch(["type": .string("loaded"), "contentKey": .string(key), "url": .string(pending)])
             } else {
                 self.dispatch(["type": .string("failed"), "contentKey": .string(key), "url": .string(pending), "now": .number(Self.nowMs)])

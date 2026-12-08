@@ -258,7 +258,8 @@ struct HealthAndImageTests {
         #expect(artwork.image(for: "brano") == nil)
         // A (vecchia) arriva prima di B: non si mostra come copertina della revisione 2.
         gate.images[keyA]?.resume(returning: imageA)
-        await until { false }
+        await until { artwork.settledRequests == 1 }
+        #expect(artwork.settledRequests == 1)
         #expect(artwork.image(for: "brano") == nil)
         gate.images[keyB]?.resume(returning: imageB)
         await until { artwork.image(for: "brano") != nil }
@@ -281,7 +282,8 @@ struct HealthAndImageTests {
         gate.images[keyB]?.resume(returning: imageB)
         await until { artwork.image(for: "brano") != nil }
         gate.images[keyA]?.resume(returning: imageA)
-        await until { false }
+        await until { artwork.settledRequests == 2 }
+        #expect(artwork.settledRequests == 2)
         #expect(artwork.image(for: "brano") === imageB)
     }
 
