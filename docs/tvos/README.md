@@ -67,6 +67,11 @@ File principali: `apps/tvos/project.yml` (XcodeGen, la fonte del progetto),
 | Centro di controllo: luci, scene, suggerimenti, ospiti | ✅ | ✅ | servizi allowlisted, ottimismo e rollback |
 | Personalizza (preferiti, aspetto) | ✅ tablet e regia | ❌ sola lettura | editing dal tablet/regia; TV legge `devices[deviceId]` |
 | Striscia categorie + «Adesso» a geometria fissa | ✅ 56px, chip a larghezza fissa | ✅ `StatusStrip` alta 120pt | «Adesso» apre il dettaglio, non comanda: la voce a fuoco non sparisce e i preferiti sotto non si spostano |
+| Preferito la cui entità non esiste più | ✅ resta al suo posto e nella sua stanza, «non disponibile» | ✅ idem (2026-12-08, RT-3) | La stanza è `HomeFavorite.areaId`, annotata dal kiosk mentre l'entità c'è (`useFavoriteAreaMemory`). Esce solo ciò che l'utente nasconde; in ospiti escono anche persone e camere |
+| Avvisi di sicurezza oltre il tetto di «Adesso» | ✅ ultima chip «Altri N avvisi» → Centro di controllo, dove ogni gruppo si apre per intero | ✅ nessun tetto per la sicurezza: ogni avviso è una voce a fuoco che apre il dettaglio | `SAFETY_MORE_KEY` in `adesso.ts` (solo kiosk); il composer non taglia più le P0, quindi il conteggio è completo |
+| Salute di HA (backend su, HA giù) | ✅ overlay «HA non raggiungibile» | ✅ evento `error` gestito, ritorno a connesso su snapshot/delta e sul ripiego REST | 2026-12-08, RT-1 |
+| Config cambiata dal tablet o dalla regia | ✅ `/api/config/stream` | ✅ ping `{"type":"config"}` nello stream HA, poll 60 s come riserva; ricarichi in fila | Il ping non porta dati (ADR del consiglio AD-4) |
+| Copertine | ✅ chiave per contenuto | ✅ richiesta immutabile (URL finale con revisione), revisione nuova = contenuto nuovo, decodifica ImageIO ≤1200 px, cache 3 | 2026-12-08, RT-2 + C-P4 |
 | Aspetto widget: automatico / trasparente / cinque tinte | ✅ | ✅ | token CSS generati in Swift, immagini inalterate; Riduci trasparenza rispettato |
 | Notte automatica e prossimità/dim | ✅ | ❌ | TV senza sensore di luce; standby e salvaschermo gestiti da tvOS |
 | Modalità ospiti | ✅ | ✅ | stessa entità HA, regole pure `guestMode.ts`: nasconde dati personali/camere/agenda/foto/impostazioni; uscita hold 2 s; serrature/cancelli hold + conferma |

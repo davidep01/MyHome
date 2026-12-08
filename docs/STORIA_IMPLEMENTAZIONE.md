@@ -333,3 +333,35 @@ Richiesta: «togli i quadranti, voglio solo una home ben strutturata; quando cli
 **Compatibilità:** il backend accetta ancora `faces`/`returnToFaceSeconds` nei dati e nei backup; vengono ignorati.
 **Verifiche:** lint, `npm test`, `build:all`, typecheck backend, `xcodebuild` build e build-for-testing; screenshot del kiosk reale 1280×800 light/dark in `output/home-redesign-2026-12-08/` (solo navigazione, nessun comando a casa).
 **Aperti:** prova sul tablet e sulla TV reali; con il database di sviluppo non c'erano preferiti né categorie, quindi la griglia preferiti dentro la nuova struttura non è stata vista a schermo; nuova release `tvos-v*` per portare la TV aggiornata.
+
+## Consiglio di prodotto, primo ciclo: la verità (2026-12-08, branch `feat/board-p0`)
+
+Su richiesta dell'utente è stato istituito un consiglio di prodotto: sei membri Claude Sonnet che raggruppano quindici ruoli, il Chairman (Opus) e un Red Team indipendente su Codex in sola lettura. Statuto, verbale, matrice e roadmap sono in [docs/board/](board/BOARD_CHARTER.md).
+
+L'analisi ha mostrato due cose. Undici dei dodici «motori condivisi» chiesti esistono già. La casa reale ha meno dati di quanto il brief presupponga: circa 130 entità su 308 non disponibili, niente fotovoltaico, serrature, scene o elettrodomestici a ciclo. Il Red Team ha trovato difetti veri. Il consiglio ha quindi messo in P0 le correzioni prima delle funzioni nuove.
+
+- **Stream:** gli id SSE sono `<bootId>:<seq>`, con parsing rigoroso. Un id assente, malformato o di un altro avvio riceve uno snapshot. La configurazione cambiata arriva sullo stream come ping `{"type":"config"}`, senza dati e fuori dal ring.
+- **TV:**
+  - l'evento `error` (HA giù in poll) viene gestito, e snapshot e delta riportano `haConnected` a vero;
+  - l'overlay distingue «Home Assistant non raggiungibile»;
+  - le copertine sono indicizzate per URL finale con revisione e decodificate con ImageIO a ≤1200 px, con cache di 3;
+  - al ritorno in primo piano la TV si riallinea sempre;
+  - orologio e valori sono in Regular;
+  - la scala del focus rispetta Riduci movimento;
+  - 24 pt tra titolo di sezione e card.
+- **Kernel:**
+  - un preferito senza entità resta al suo posto come «non disponibile», invece di essere eliminato e spostare le vicine;
+  - «Adesso» riassume gli avvisi di sicurezza in eccesso con «Altri N avvisi», che sul kiosk apre il Centro di controllo.
+- **Test:** matrice servizi × ruolo, header forgiato con login attivo, resume SSE con epoche diverse, ping config, contratto ospiti nel kernel, riepilogo degli avvisi, 3 test Swift.
+
+**Integrazione dei worktree.** I worktree degli agenti sono partiti da `main` e non dal branch del redesign. Due commit sono stati portati con cherry-pick e risoluzione manuale; il lavoro Swift è stato rebasato. Un agente aveva dichiarato test che non aveva consegnato: li ha scritti il Chairman.
+
+**Il Red Team ha respinto la prima implementazione.** Correzioni successive:
+- le copertine della TV usano una richiesta immutabile, e una revisione nuova vale come contenuto nuovo; le risposte tardive non entrano nemmeno in cache;
+- il ripiego REST ripristina la salute di HA;
+- i ricarichi della configurazione sulla TV sono in fila;
+- ogni preferito ricorda la sua stanza (`HomeFavorite.areaId`), annotata una sola volta dal kiosk con una scrittura di fondo CAS;
+- il composer non taglia più le P0, quindi «Altri N avvisi» conta tutto; nel Centro ogni gruppo si apre per intero; allarme scattato, sirena, serratura aperta di notte e cancello aperto sono notifiche di sicurezza;
+- sulla TV ogni avviso è una voce a fuoco, senza tetto.
+
+La terza passata di Codex si è interrotta per quota. Una revisione sostitutiva (Claude `code-reviewer`) ha approvato con riserve, tutte corrette o documentate. Esiti in [QUALITY_REPORT.md](board/QUALITY_REPORT.md).
