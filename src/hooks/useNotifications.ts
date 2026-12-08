@@ -4,6 +4,7 @@ import type { HassEntities } from 'home-assistant-js-websocket'
 import { useEntityStore } from '../store/entities'
 import { entityName } from '../components/widgets/utils/mapEntityToWidgetCard'
 import { isRelevantUnavailableEntity } from '../lib/entityCuration'
+import { isNight } from '../lib/composer'
 import { useDashboardEntityCuration } from './useDashboardEntityCuration'
 import { useTabletLayout } from './useTabletLayout'
 import { isConfiguredEntity } from '../lib/entityVisibility'
@@ -32,6 +33,8 @@ export function notificationsFromEntities(
      */
     isConfigured?: (entityId: string) => boolean
     guestMode?: boolean
+    /** Ora di riferimento per le regole notturne (default: adesso). */
+    now?: Date
   } = {},
 ): HANotification[] {
   const notifications: HANotification[] = []
@@ -58,8 +61,9 @@ export function notificationsFromEntities(
       if (entityId.startsWith('siren.') && entity.state === 'on') {
         notifications.push({ id: `safety-${entityId}`, type: 'safety', title: entityName(entity), message: 'Sirena attiva', entityId, severity: 'critical' })
       }
-      if (entityId.startsWith('lock.') && entity.state === 'unlocked') {
-        notifications.push({ id: `lock-${entityId}`, type: 'safety', title: entityName(entity), message: 'Serratura aperta', entityId, severity: 'warning' })
+      // Come nel composer: di giorno una serratura aperta è normale, di notte è un avviso.
+      if (entityId.startsWith('lock.') && entity.state === 'unlocked' && isNight(options.now ?? new Date())) {
+        notifications.push({ id: `lock-${entityId}`, type: 'safety', title: entityName(entity), message: 'Serratura aperta di notte', entityId, severity: 'warning' })
       }
 
       const deviceClass = String(entity.attributes?.device_class ?? '')

@@ -95,7 +95,8 @@ function changedMs(e: ComposerEntity): number {
   return Number.isFinite(t) ? t : 0
 }
 
-function isNight(now: Date): boolean {
+/** Fascia notturna (22–6) in cui una serratura aperta è un avviso di sicurezza. */
+export function isNight(now: Date): boolean {
   const h = now.getHours()
   return h >= 22 || h < 6
 }
