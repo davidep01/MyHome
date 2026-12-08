@@ -29,7 +29,7 @@ import { seedHomeView } from '../../lib/homeView/seed'
 import { isPersonalEntity, isGuestModeActive } from '../../lib/guestMode'
 import type { HeroPriority } from '../../lib/composer'
 import { buildCategories } from '../../lib/homeView/categories'
-import { buildAdesso } from '../../lib/homeView/adesso'
+import { buildAdesso, SAFETY_MORE_KEY } from '../../lib/homeView/adesso'
 import { usualNow } from '../../lib/cardUsage'
 import { getCameraPreviewEntityId, isCameraPreviewAvailable } from '../../api/ha-rest'
 
@@ -566,6 +566,12 @@ export interface TvHomeViewOutput extends TvHomeOutput {
   scenes: TvCard[]
 }
 
+/** Entità sintetica `unavailable` per un preferito assente dallo snapshot (disponibilità onesta). */
+function missingEntity(id: string): HassEntity {
+  // `last_changed` vuoto: da quando manca non si sa, quindi «Non raggiungibile» senza durata.
+  return { entity_id: id, state: 'unavailable', attributes: {}, context: { id: '', parent_id: null, user_id: null }, last_changed: '', last_updated: '' }
+}
+
 export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
   const guest = input.guestMode === true
   const hidden = new Set(input.hiddenEntities ?? [])
@@ -581,6 +587,11 @@ export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
   const exists = (id: string) => Boolean(entities[id]) || groupMembers(id).length > 0
   const describe = (id: string) => {
     const group = groups.get(id)
+    // Preferito la cui entità manca nello snapshot: resta al suo posto, non disponibile.
+    if (!exists(id)) {
+      const card = describeTvCard(missingEntity(id), id, input.deviceOverrides?.[id], undefined, input.nowMs)
+      return group ? { ...card, title: group.label, primary: undefined } : card
+    }
     if (!group) return describeTvCard(entities[id], id, input.deviceOverrides?.[id], areas.areaNameOf(id), input.nowMs)
     const members = groupMembers(id)
     const active = members.filter((member) => entities[member].state === 'on').length
@@ -592,7 +603,8 @@ export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
   const cardSlot = (id: string, size = 'S', reason = 'Preferito'): TvHeroSlot => ({ key: id, entityId: id,
     priority: 4, reason, span: size === 'S' ? 1 : 2, size: size as TvCardSize,
     card: describe(id) })
-  const validFavorites = config.favorites.filter((f) => exists(f.id) && !hidden.has(f.id))
+  // Solo la scelta dell'utente («nascosto») toglie un preferito: un'entità assente non sposta le vicine.
+  const validFavorites = config.favorites.filter((f) => !hidden.has(f.id) && !(guest && (f.id.startsWith('camera.') || isPersonalEntity(input.entities[f.id] ?? f.id))))
   const sections = groupFavoritesBySection(validFavorites, (id) => areas.areaIdOf(groupMembers(id)[0] ?? id), 4, config.sectionOrder).map((section): TvFavoriteSection => {
     // Dense bento con span di riga: nessuna riga artificiale in Swift.
     const occupied = new Set<string>()
@@ -616,7 +628,11 @@ export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
   const suggestionExcluded = new Set([...hidden, ...Object.keys(entities).filter((id) => input.deviceOverrides?.[id]?.hero === 'never' || input.deviceOverrides?.[id]?.enabled === false)])
   const adesso = buildAdesso({ hero: base.hero, surfaced: (base.surfaced ?? []).map((s) => ({ ...s, surfaced: 'on' as const })),
     usual: guest ? [] : usualNow(input.usage ?? {}, input.nowMs), exclude: suggestionExcluded })
-    .flatMap((item) => item.entityId && entities[item.entityId] ? [cardSlot(item.entityId, 'S', item.reason)] : [])
+    .flatMap((item): TvHeroSlot[] => {
+      // Riepilogo degli avvisi in eccedenza: solo testo, senza card né entità.
+      if (item.key === SAFETY_MORE_KEY) return [{ key: item.key, priority: 0, reason: item.reason, span: 1, size: 'S' }]
+      return item.entityId && entities[item.entityId] ? [cardSlot(item.entityId, 'S', item.reason)] : []
+    })
   const prefs = input.deviceId ? config.devices?.[input.deviceId] : undefined
   return { ...base, sections, adesso, categories: buildCategories(entities, input.deviceOverrides),
     guestMode: guest, appearance: { mode: prefs?.appearance ?? config.appearance ?? 'auto', tint: prefs?.tint ?? config.tint ?? 'blue' },
