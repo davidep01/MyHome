@@ -151,12 +151,14 @@ struct HomeView: View {
                     .onScrollVisibilityChange(threshold: 0.2) { pool.setSectionVisible($0) }
                 }
                 HStack(alignment: .top, spacing: Self.spacing) {
-                    VStack(alignment: .leading, spacing: 12) {
+                    // 24 pt come «Telecamere»: una card alta a fuoco si solleva di ~18 pt
+                    // per lato e con 12 pt copriva il titolo della sezione.
+                    VStack(alignment: .leading, spacing: 24) {
                         SectionTitle("In riproduzione")
                         nowPlayingTile
                     }
                     .frame(maxWidth: .infinity)
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 24) {
                         SectionTitle("In casa")
                         HomeInfoList(items: home.homeInfo ?? [], focus: $focus, select: selectInfo)
                     }
