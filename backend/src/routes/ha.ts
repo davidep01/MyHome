@@ -4,7 +4,7 @@ import { recordManualResultFromProxy } from '../home-ai/index.js'
 import { streamSSE } from 'hono/streaming'
 import { getHABaseUrl, getHAConfig } from '../lib/ha-config.js'
 import { adminOnly, authRole } from '../lib/security.js'
-import { broadcastDoorbellTest, isKnownHAImageSource, subscribeHaStream } from '../lib/ha-stream.js'
+import { broadcastDoorbellTest, formatStreamEventId, isKnownHAImageSource, parseResumeEventId, subscribeHaConfigPing, subscribeHaStream } from '../lib/ha-stream.js'
 import { haWsCommand } from '../lib/ha-ws.js'
 import { normalizeHAHlsPath, normalizeHAHlsStreamUrl, normalizeHAMediaPath } from '../lib/ha-paths.js'
 import { OutboundRequestError, fetchWithLimits } from '../lib/request-safety.js'
@@ -225,17 +225,18 @@ haRouter.get('/health', async (c) => {
 
 // Live entity stream (SSE). The backend holds ONE feed to HA (WebSocket push,
 // poll as automatic fallback — see ha-stream.ts) and fans out deltas to every
-// client; the HA token stays server-side. Events carry a monotonic id: an
+// client; the HA token stays server-side. Events carry a monotonic id
+// (`<bootId>:<seq>`): an
 // EventSource reconnect sends `Last-Event-ID` and resumes from the missed
 // deltas instead of paying a full snapshot.
 haRouter.get('/stream', (c) => {
   c.header('Cache-Control', 'no-cache, no-transform')
   c.header('X-Accel-Buffering', 'no')
-  const lastEventId = Number(c.req.header('Last-Event-ID'))
-  const sinceId = Number.isFinite(lastEventId) ? lastEventId : undefined
+  // Id `<bootId>:<seq>`: l'header di un'altra epoca o malformato dà snapshot.
+  const sinceId = parseResumeEventId(c.req.header('Last-Event-ID'))
   return streamSSE(c, async (stream) => {
     let closed = false
-    const queue: { data: string; id: number }[] = []
+    const queue: { data: string; id: number | null }[] = []
     let wake: (() => void) | null = null
 
     const unsubscribe = subscribeHaStream((event, id) => {
@@ -249,14 +250,24 @@ haRouter.get('/stream', (c) => {
       queue.push({ data: JSON.stringify(event), id })
       wake?.()
     }, sinceId)
-    stream.onAbort(() => { closed = true; unsubscribe(); wake?.() })
+    // Solo ping, payload esatto e senza id: non entra nel ring né è riprendibile.
+    const unsubscribeConfig = subscribeHaConfigPing(() => {
+      if (queue.length >= 256) { closed = true; wake?.(); return }
+      queue.push({ data: '{"type":"config"}', id: null })
+      wake?.()
+    })
+    stream.onAbort(() => { closed = true; unsubscribe(); unsubscribeConfig(); wake?.() })
 
     await stream.writeSSE({ event: 'ready', data: 'ok' })
     try {
       while (!closed) {
         const next = queue.shift()
         if (next) {
-          await stream.writeSSE({ event: 'states', data: next.data, id: String(next.id) })
+          await stream.writeSSE({
+            event: 'states',
+            data: next.data,
+            ...(next.id === null ? {} : { id: formatStreamEventId(next.id) }),
+          })
           continue
         }
         // Sleep until the next event, with a 20s heartbeat to keep proxies/WebViews alive.
@@ -268,6 +279,7 @@ haRouter.get('/stream', (c) => {
       }
     } finally {
       unsubscribe()
+      unsubscribeConfig()
     }
   })
 })

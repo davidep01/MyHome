@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+import { configEvents } from './configEvents.js'
 import { getHABaseUrl, getHAConfig, currentHAGeneration } from './ha-config.js'
 import { closeHaWs, getHaWsState, startEntityFeed, stopEntityFeed } from './ha-ws.js'
 import { advertisedArtworkSources } from './ha-media.js'
@@ -91,11 +93,35 @@ let connectionGeneration = 0
 let pollAttemptId = 0
 
 let eventSeq = 0
+/**
+ * Epoca di avvio: `eventSeq` riparte da 0 a ogni processo, quindi gli id degli
+ * eventi sono `<bootId>:<seq>`. Casuale, mai derivata da token, URL o orario.
+ */
+const bootId = randomBytes(4).toString('hex')
+const EVENT_ID_PATTERN = /^[0-9a-f]{8}:\d{1,15}$/
 let lastEventAt: string | null = null
 /** Recent deltas only — a snapshot resets it (older deltas become irrelevant). */
 let ring: { id: number; event: HaStreamEvent }[] = []
 let activeAlarmTest: ActiveAlarmTest | null = null
 let alarmTestTimer: ReturnType<typeof setTimeout> | null = null
+
+/** Id SSE di un evento della sequenza. */
+export function formatStreamEventId(seq: number): string {
+  return `${bootId}:${seq}`
+}
+
+/**
+ * Interpreta `Last-Event-ID`. Solo un id della stessa epoca è riprendibile;
+ * assente, malformato, troppo lungo, numerico vecchio o di altra epoca →
+ * `undefined` (snapshot completo, il comportamento sicuro).
+ */
+export function parseResumeEventId(header: string | undefined | null): number | undefined {
+  if (!header || header.length > 32 || !EVENT_ID_PATTERN.test(header)) return undefined
+  const [epoch, seq] = header.split(':')
+  if (epoch !== bootId) return undefined
+  const value = Number(seq)
+  return Number.isSafeInteger(value) ? value : undefined
+}
 
 function broadcast(event: HaStreamEvent, id: number): void {
   for (const sub of subscribers) {
@@ -428,6 +454,23 @@ export function subscribeHaStream(sub: Subscriber, sinceId?: number): () => void
     subscribers.delete(sub)
     teardownIfIdle()
   }
+}
+
+// Cambio di config: solo un ping `{"type":"config"}` a ogni client connesso.
+// Nessun contenuto, nessun id, fuori dal ring (non riprendibile né rigiocato).
+// Canale separato dai subscriber dello stream: i lettori interni (HOME AI CORE)
+// non lo ricevono.
+const configListeners = new Set<() => void>()
+configEvents.on('change', () => {
+  for (const listener of configListeners) {
+    try { listener() } catch { /* un listener rotto non ferma gli altri */ }
+  }
+})
+
+/** Ping `config` per i client SSE; ritorna la funzione di annullamento. */
+export function subscribeHaConfigPing(listener: () => void): () => void {
+  configListeners.add(listener)
+  return () => { configListeners.delete(listener) }
 }
 
 /** Live bridge diagnostics — consumed by /api/system/status (regia). */

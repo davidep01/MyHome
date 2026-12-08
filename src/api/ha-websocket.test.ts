@@ -41,6 +41,19 @@ describe('browser HA stream recovery', () => {
 })
 
 
+describe('eventi dello stream HA non destinati al web', () => {
+  it('ignora il ping config senza errori né effetti sullo stato', async () => {
+    vi.stubGlobal('EventSource', TestEventSource)
+    await connectHAStream()
+    const source = TestEventSource.current
+    source.emit('ready')
+    source.emit('states', { type: 'snapshot', entities: [] })
+    const before = useEntityStore.getState().connectionStatus
+    expect(() => source.emit('states', { type: 'config' })).not.toThrow()
+    expect(useEntityStore.getState().connectionStatus).toBe(before)
+  })
+})
+
 describe('bounded SSE fallback and recovery', () => {
   it('does not consider ready a state snapshot and reprobes after falling back', async () => {
     vi.useFakeTimers()
