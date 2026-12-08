@@ -155,7 +155,7 @@ final class CameraSession {
             do {
                 let (data, response) = try await client.image(url)
                 guard !Task.isCancelled, let self else { return }
-                guard let image = UIImage(data: data) else { throw BackendError.http(502, nil) }
+                guard let image = ImageDecoding.downscaled(data) else { throw BackendError.http(502, nil) }
                 let header = response.value(forHTTPHeaderField: "X-Snapshot-At").flatMap(Self.parseInstant)
                 self.snapshot = image
                 self.snapshotAt = declared ?? header ?? Self.nowMs

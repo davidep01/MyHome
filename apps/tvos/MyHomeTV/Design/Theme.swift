@@ -47,17 +47,17 @@ extension EnvironmentValues {
     var palette: Palette { Palette(scheme: colorScheme) }
 }
 
-/// Tipografia: SF Pro (sistema di tvOS), pesi 300/400/600 come il kiosk — il 500
+/// Tipografia: SF Pro (sistema di tvOS), pesi 400/600 (il 300 è sconsigliato a distanza, HIG Typography) — il 500
 /// non esiste. Le taglie seguono la scala tvOS dell'HIG (Typography → tvOS
 /// built-in text styles: Body 29, Headline 38, Title 2 57, Title 1 76).
 enum SIMIFont {
-    static let clock = Font.system(size: 76, weight: .light)
+    static let clock = Font.system(size: 76, weight: .regular)
     static let title = Font.system(size: 57, weight: .semibold)
     static let headline = Font.system(size: 38, weight: .semibold)
     static let body = Font.system(size: 29, weight: .regular)
     static let bodyStrong = Font.system(size: 29, weight: .semibold)
     static let caption = Font.system(size: 23, weight: .regular)
-    static let value = Font.system(size: 57, weight: .light)
+    static let value = Font.system(size: 57, weight: .regular)
 }
 
 enum SIMIRadius {

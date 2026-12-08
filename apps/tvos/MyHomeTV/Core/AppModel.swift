@@ -29,7 +29,14 @@ final class AppModel {
         }
     }
     /// Il backend raggiunge Home Assistant? (evento `status` dello stream)
-    private(set) var haConnected = true
+    private(set) var haConnected = true {
+        didSet {
+            guard haConnected != oldValue else { return }
+            haDownSince = haConnected ? nil : Date()
+        }
+    }
+    /// Da quando Home Assistant non risponde (il server S.I.M.I. sì).
+    private(set) var haDownSince: Date?
     private(set) var entities: [String: HAEntity] = [:]
     private(set) var home: KernelHomeOutput?
     private(set) var kernelError: String?
@@ -268,12 +275,14 @@ final class AppModel {
         let value: JSONValue?
     }
 
-    private func handle(_ event: SSEEvent, lastEventId id: String?) {
+    func handle(_ event: SSEEvent, lastEventId id: String?) {
         if let id { lastEventId = id }
         switch event.event {
         case "ready":
             transport = .stream
             offlineSince = nil
+        case "config":
+            Task { await reloadLayout() }
         case "states":
             guard let payload = try? decoder.decode(StreamPayload.self, from: Data(event.data.utf8)) else { return }
             apply(payload)
@@ -287,6 +296,7 @@ final class AppModel {
         case "snapshot":
             replaceAll(payload.entities ?? [])
             transport = .stream
+            haConnected = true
             offlineSince = nil
         case "delta":
             for raw in payload.changed ?? [] {
@@ -294,10 +304,18 @@ final class AppModel {
                 if !entity.id.isEmpty { entities[entity.id] = entity }
             }
             for id in payload.removed ?? [] { entities[id] = nil }
+            haConnected = true
             scheduleCompose()
         case "status":
             haConnected = payload.connected ?? true
             scheduleCompose()
+        case "error":
+            // Modalità poll: il backend non raggiunge HA.
+            haConnected = false
+            scheduleCompose()
+        case "config":
+            // Ping senza contenuto: la config è cambiata, si ricarica subito il layout.
+            Task { await reloadLayout() }
         case "doorbell-test":
             if let id = payload.doorbellId { showDoorbellTest(id) }
         case "kiosk-command":
@@ -362,6 +380,13 @@ final class AppModel {
         }
     }
 
+    /// Ricarica il layout della casa (poll ogni 60 s e ping `config` dello stream).
+    private func reloadLayout() async {
+        guard let client, let next = try? await client.homeLayout(), next != layout else { return }
+        layout = next
+        scheduleCompose()
+    }
+
     /// Scadenze che maturano col tempo (card che si palesano, riordino a home ferma),
     /// heartbeat della flotta, config e registry aggiornati.
     private func runHousekeeping() async {
@@ -369,10 +394,7 @@ final class AppModel {
         while !Task.isCancelled {
             if seconds % 60 == 0 {
                 await sendHeartbeat()
-                if seconds > 0, let client, let next = try? await client.homeLayout(), next != layout {
-                    layout = next
-                    scheduleCompose()
-                }
+                if seconds > 0 { await reloadLayout() }
             }
             if seconds > 0, seconds % 600 == 0, let client, let next = try? await client.registry() {
                 registry = next

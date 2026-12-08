@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import SIMI
 
 @Suite("SSE")
@@ -189,5 +190,45 @@ struct HomeViewTests {
         let presence = HAEntity(raw: .object(["entity_id": .string("binary_sensor.sala"), "state": .string("on"), "attributes": .object(["device_class": .string("occupancy")])]))
         #expect(kernel.guestMode(entityId: guest.id, entity: guest))
         #expect(kernel.isPersonal(presence))
+    }
+}
+
+@Suite("Salute di HA, copertine, immagini")
+struct HealthAndImageTests {
+    @Test @MainActor func errorEventMarksHADownAndSnapshotRestoresIt() {
+        let model = AppModel()
+        #expect(model.haConnected)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"error\",\"message\":\"HA non risponde\"}", id: nil), lastEventId: nil)
+        #expect(model.haConnected == false)
+        #expect(model.haDownSince != nil)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"snapshot\",\"entities\":[]}", id: nil), lastEventId: nil)
+        #expect(model.haConnected)
+        #expect(model.haDownSince == nil)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"error\"}", id: nil), lastEventId: nil)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"delta\",\"changed\":[],\"removed\":[]}", id: nil), lastEventId: nil)
+        #expect(model.haConnected)
+    }
+
+    @Test func artworkCacheKeyChangesWithRevision() {
+        let client = BackendClient(base: URL(string: "http://simi.local:3001")!)
+        let source = "/api/media_player_proxy/x"
+        let a = ArtworkModel.cacheKey(source: source, client: client, playerId: "media_player.sala", revision: "1")
+        let b = ArtworkModel.cacheKey(source: source, client: client, playerId: "media_player.sala", revision: "2")
+        #expect(a != b)
+        #expect(a == ArtworkModel.cacheKey(source: source, client: client, playerId: "media_player.sala", revision: "1"))
+    }
+
+    @Test func downscaleLimitsLongestSide() throws {
+        let size = CGSize(width: 3000, height: 3000)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+        }
+        let image = try #require(ImageDecoding.downscaled(data))
+        let cg = try #require(image.cgImage)
+        #expect(max(cg.width, cg.height) <= 1200)
+        #expect(ImageDecoding.downscaled(Data([1, 2, 3])) == nil)
     }
 }

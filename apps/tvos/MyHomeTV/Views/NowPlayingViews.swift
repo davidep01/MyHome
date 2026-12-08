@@ -21,10 +21,22 @@ final class ArtworkModel {
     /// Immagine visibile per QUESTO contenuto; nil = segnaposto.
     func image(for contentKey: String) -> UIImage? {
         guard state.contentKey == contentKey, let url = state.shownUrl else { return nil }
-        return images[url]
+        return images[cacheKey(for: url)]
     }
 
     var slow: Bool { state.slow }
+
+    /// Chiave di cache = URL finale richiesto al proxy (include entità e revisione):
+    /// lo stesso URL sorgente con revisione nuova non riusa la copertina vecchia.
+    private func cacheKey(for source: String) -> String {
+        Self.cacheKey(source: source, client: model?.client, playerId: playerId, revision: revision)
+    }
+
+    nonisolated static func cacheKey(source: String, client: BackendClient?, playerId: String, revision: String?) -> String {
+        if source.hasPrefix("data:") { return source }
+        guard let client else { return "\(playerId)|\(revision ?? "")|\(source)" }
+        return client.imageURL(source, entityId: playerId, revision: revision).absoluteString
+    }
 
     func show(_ item: NowPlaying?, model: AppModel) {
         self.model = model
@@ -58,7 +70,7 @@ final class ArtworkModel {
             return
         }
         if inFlight?.contentKey == key, inFlight?.url == pending { return }
-        if images[pending] != nil {
+        if images[cacheKey(for: pending)] != nil {
             inFlight = nil
             dispatch(["type": .string("loaded"), "contentKey": .string(key), "url": .string(pending)])
             return
@@ -71,7 +83,7 @@ final class ArtworkModel {
             // Ogni risposta porta il SUO contenuto e URL: se è tardiva il kernel la ignora.
             if self.inFlight?.contentKey == key, self.inFlight?.url == pending { self.inFlight = nil }
             if let image {
-                self.remember(image, for: pending)
+                self.remember(image, for: self.cacheKey(for: pending))
                 self.dispatch(["type": .string("loaded"), "contentKey": .string(key), "url": .string(pending)])
             } else {
                 self.dispatch(["type": .string("failed"), "contentKey": .string(key), "url": .string(pending), "now": .number(Self.nowMs)])
@@ -93,18 +105,18 @@ final class ArtworkModel {
         images[url] = image
         order.removeAll { $0 == url }
         order.append(url)
-        while order.count > 8 { images[order.removeFirst()] = nil }
+        while order.count > 3 { images[order.removeFirst()] = nil }
     }
 
     private func load(_ source: String) async -> UIImage? {
         if source.hasPrefix("data:"), let comma = source.firstIndex(of: ",") {
             let payload = String(source[source.index(after: comma)...])
-            return Data(base64Encoded: payload).flatMap(UIImage.init(data:))
+            return Data(base64Encoded: payload).flatMap { ImageDecoding.downscaled($0) }
         }
         guard let client = model?.client else { return nil }
         let url = client.imageURL(source, entityId: playerId, revision: revision)
         guard let (data, _) = try? await client.image(url) else { return nil }
-        return UIImage(data: data)
+        return ImageDecoding.downscaled(data)
     }
 }
 

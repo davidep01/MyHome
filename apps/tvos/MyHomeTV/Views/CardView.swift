@@ -137,6 +137,7 @@ struct SIMICardButtonStyle: ButtonStyle {
         let configuration: Configuration
         @Environment(\.isFocused) private var focused
         @Environment(\.palette) private var palette
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             configuration.label
@@ -147,13 +148,13 @@ struct SIMICardButtonStyle: ButtonStyle {
                 // lo schermo al 6% uscirebbe dai margini sicuri (HIG Layout, 80 pt ai lati).
                 .visualEffect { [focused, pressed = configuration.isPressed] content, proxy in
                     let lift = min(0.06, 48 / max(proxy.size.width, 1))
-                    return content.scaleEffect(pressed ? 0.97 : focused ? 1 + lift : 1)
+                    return content.scaleEffect(reduceMotion ? 1 : pressed ? 0.97 : focused ? 1 + lift : 1)
                 }
                 // Un solo livello: l'ombra la proietta la card, non ogni testo e icona al suo interno.
                 .compositingGroup()
                 .shadow(color: .black.opacity(focused ? 0.28 : 0), radius: focused ? 24 : 0, y: focused ? 16 : 0)
-                .animation(.simi, value: focused)
-                .animation(.simi, value: configuration.isPressed)
+                .animation(reduceMotion ? nil : .simi, value: focused)
+                .animation(reduceMotion ? nil : .simi, value: configuration.isPressed)
         }
     }
 }

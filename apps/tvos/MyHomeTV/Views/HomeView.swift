@@ -306,6 +306,11 @@ struct StatusStrip: View {
                     ForEach(adesso) { slot in
                         if let card = slot.card {
                             Button("\(card.title) · \(slot.reason)") { entity(card.entityId) }
+                        } else if slot.key == "safety:more" {
+                            // Voce riassuntiva («Altri 2 avvisi»): solo testo, non focalizzabile.
+                            Text(slot.reason)
+                                .font(SIMIFont.bodyStrong)
+                                .foregroundStyle(palette.inkSecondary)
                         }
                     }
                 }
