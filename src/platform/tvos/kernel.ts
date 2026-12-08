@@ -29,7 +29,7 @@ import { seedHomeView } from '../../lib/homeView/seed'
 import { isPersonalEntity, isGuestModeActive } from '../../lib/guestMode'
 import type { HeroPriority } from '../../lib/composer'
 import { buildCategories } from '../../lib/homeView/categories'
-import { buildAdesso, SAFETY_MORE_KEY } from '../../lib/homeView/adesso'
+import { ADESSO_MAX, buildAdesso } from '../../lib/homeView/adesso'
 import { usualNow } from '../../lib/cardUsage'
 import { getCameraPreviewEntityId, isCameraPreviewAvailable } from '../../api/ha-rest'
 
@@ -626,13 +626,13 @@ export function composeHomeView(input: TvHomeInput): TvHomeViewOutput {
     return { id: section.areaId, title: areas.areas.find((a) => a.area_id === section.areaId)?.name ?? 'Altri dispositivi', cols: 4, rows, items }
   })
   const suggestionExcluded = new Set([...hidden, ...Object.keys(entities).filter((id) => input.deviceOverrides?.[id]?.hero === 'never' || input.deviceOverrides?.[id]?.enabled === false)])
+  // Sulla TV la striscia scorre in orizzontale e non c'è un Centro di controllo dove
+  // consultare un riepilogo: ogni avviso di sicurezza è una voce a fuoco, nessuno escluso.
+  const safetyCount = base.hero.filter((slot) => slot.priority === 0).length
   const adesso = buildAdesso({ hero: base.hero, surfaced: (base.surfaced ?? []).map((s) => ({ ...s, surfaced: 'on' as const })),
-    usual: guest ? [] : usualNow(input.usage ?? {}, input.nowMs), exclude: suggestionExcluded })
-    .flatMap((item): TvHeroSlot[] => {
-      // Riepilogo degli avvisi in eccedenza: solo testo, senza card né entità.
-      if (item.key === SAFETY_MORE_KEY) return [{ key: item.key, priority: 0, reason: item.reason, span: 1, size: 'S' }]
-      return item.entityId && entities[item.entityId] ? [cardSlot(item.entityId, 'S', item.reason)] : []
-    })
+    usual: guest ? [] : usualNow(input.usage ?? {}, input.nowMs), exclude: suggestionExcluded, max: Math.max(ADESSO_MAX, safetyCount) })
+    .flatMap((item): TvHeroSlot[] => item.entityId && entities[item.entityId]
+      ? [{ ...cardSlot(item.entityId, 'S', item.reason), priority: item.kind === 'safety' ? 0 : 4 }] : [])
   const prefs = input.deviceId ? config.devices?.[input.deviceId] : undefined
   return { ...base, sections, adesso, categories: buildCategories(entities, input.deviceOverrides),
     guestMode: guest, appearance: { mode: prefs?.appearance ?? config.appearance ?? 'auto', tint: prefs?.tint ?? config.tint ?? 'blue' },

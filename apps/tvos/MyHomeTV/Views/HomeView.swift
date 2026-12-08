@@ -306,13 +306,9 @@ struct StatusStrip: View {
                         .padding(.leading, categories.isEmpty ? 0 : 24)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(adesso) { slot in
+                        // Il kernel manda ogni avviso di sicurezza come voce a fuoco: nessun riepilogo muto.
                         if let card = slot.card {
                             Button("\(card.title) · \(slot.reason)") { entity(card.entityId) }
-                        } else if slot.key == "safety:more" {
-                            // Voce riassuntiva («Altri 2 avvisi»): solo testo, non focalizzabile.
-                            Text(slot.reason)
-                                .font(SIMIFont.bodyStrong)
-                                .foregroundStyle(palette.inkSecondary)
                         }
                     }
                 }

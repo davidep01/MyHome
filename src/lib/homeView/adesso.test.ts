@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { HeroSlot } from '../composer'
+import { composeHome, type HeroSlot } from '../composer'
 import { ADESSO_MAX, SAFETY_MORE_KEY, buildAdesso } from './adesso'
 
 const slot = (id: string, extra: Partial<HeroSlot> = {}): HeroSlot => ({ key: id, entityId: id, priority: 4, reason: 'x', ...extra })
@@ -64,5 +64,13 @@ describe('buildAdesso', () => {
   it('esattamente il tetto di avvisi: tutti visibili, nessun riepilogo', () => {
     const items = buildAdesso({ hero: ['a', 'b', 'c', 'd'].map((x) => slot(`lock.${x}`, { priority: 0 })) })
     expect(items.map((i) => i.entityId)).toEqual(['lock.a', 'lock.b', 'lock.c', 'lock.d'])
+  })
+  it('kiosk: otto sensori di fumo dal composer → tre voci e «Altri 5 avvisi» (nessun taglio a monte)', () => {
+    const smoke = Array.from({ length: 8 }, (_, k) => ({ entity_id: `binary_sensor.fumo_${k}`, state: 'on', attributes: { device_class: 'smoke' } }))
+    const { hero } = composeHome(smoke, { now: new Date(2026, 11, 8, 12, 0) })
+    expect(hero.filter((s) => s.priority === 0)).toHaveLength(8)
+    const items = buildAdesso({ hero })
+    expect(items).toHaveLength(ADESSO_MAX)
+    expect(items[3]).toMatchObject({ key: SAFETY_MORE_KEY, reason: 'Altri 5 avvisi' })
   })
 })

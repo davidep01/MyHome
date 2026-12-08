@@ -285,21 +285,23 @@ describe('HomeView v2 Apple TV', () => {
       homeView: { favorites: [{ id: 'person.ospite', size: 'S' }, { id: 'camera.ingresso', size: 'S' }], faces: [] } })
     expect(out.sections.flatMap((section) => section.items)).toEqual([])
   })
-  it('gli avvisi di sicurezza in eccedenza arrivano alla TV come riepilogo senza card', () => {
-    const smoke = Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((x) => [`binary_sensor.fumo_${x}`, entity(`binary_sensor.fumo_${x}`, 'on', { device_class: 'smoke' })]))
-    const out = composeHomeView({ entities: smoke, deviceOverrides: Object.fromEntries(Object.keys(smoke).map((id) => [id, { enabled: true }])),
-      nowMs: NOW, connected: true, homeView: { favorites: [], faces: [] } })
-    expect(out.adesso).toHaveLength(4)
-    expect(out.adesso.slice(0, 3).every((slot) => slot.card)).toBe(true)
-    expect(out.adesso[3]).toMatchObject({ key: 'safety:more', reason: 'Altri 2 avvisi', priority: 0 })
-    expect(out.adesso[3].card).toBeUndefined()
+  it('sulla TV ogni avviso di sicurezza è una voce apribile, anche oltre il tetto di quattro', () => {
+    // Anche sirene non configurate: la sicurezza non dipende dall'opt-in.
+    const sirens = Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`siren.s${k}`, entity(`siren.s${k}`, 'on')]))
+    const smoke = Object.fromEntries(['a', 'b'].map((x) => [`binary_sensor.fumo_${x}`, entity(`binary_sensor.fumo_${x}`, 'on', { device_class: 'smoke' })]))
+    const out = composeHomeView({ entities: { ...sirens, ...smoke, 'light.sala': entity('light.sala', 'on') },
+      deviceOverrides: { 'light.sala': { enabled: true } }, nowMs: NOW, connected: true, homeView: { favorites: [], faces: [] } })
+    expect(out.adesso.map((slot) => slot.entityId).sort()).toEqual([...Object.keys(sirens), ...Object.keys(smoke)].sort())
+    expect(out.adesso.every((slot) => slot.card?.entityId === slot.entityId && slot.priority === 0)).toBe(true)
+    expect(out.adesso.some((slot) => slot.key === 'safety:more')).toBe(false)
   })
-  it('otto sensori di fumo: il riepilogo conta tutti quelli rimasti fuori (oltre il tetto del composer)', () => {
-    const smoke = Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`binary_sensor.fumo_${k}`, entity(`binary_sensor.fumo_${k}`, 'on', { device_class: 'smoke' })]))
-    const out = composeHomeView({ entities: smoke, deviceOverrides: Object.fromEntries(Object.keys(smoke).map((id) => [id, { enabled: true }])),
-      nowMs: NOW, connected: true, homeView: { favorites: [], faces: [] } })
-    expect(out.adesso.map((slot) => slot.key).filter((key) => key !== 'safety:more')).toHaveLength(3)
-    expect(out.adesso[3]).toMatchObject({ key: 'safety:more', reason: 'Altri 5 avvisi' })
+  it('sulla TV con pochi avvisi il tetto di quattro vale per il resto', () => {
+    const smoke = { 'binary_sensor.fumo': entity('binary_sensor.fumo', 'on', { device_class: 'smoke' }) }
+    const lights = Object.fromEntries(Array.from({ length: 6 }, (_, k) => [`light.l${k}`, entity(`light.l${k}`, 'on')]))
+    const out = composeHomeView({ entities: { ...smoke, ...lights }, deviceOverrides: Object.fromEntries(Object.keys(lights).map((id) => [id, { enabled: true }])),
+      nowMs: NOW, connected: true, usage: {}, homeView: { favorites: [], faces: [] } })
+    expect(out.adesso.length).toBeLessThanOrEqual(4)
+    expect(out.adesso[0].entityId).toBe('binary_sensor.fumo')
   })
   it('con le stanze: un preferito sparito resta nella sua sezione e la vicina non avanza', () => {
     const registry = { areas: [{ area_id: 'sala', name: 'Sala' }, { area_id: 'cucina', name: 'Cucina' }], devices: [], entities: [] } as unknown as Parameters<typeof composeHomeView>[0]['registry']

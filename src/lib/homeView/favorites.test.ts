@@ -44,14 +44,18 @@ describe('favorites', () => {
     // L'area risolta vince su quella ricordata: uno spostamento fatto in HA si vede.
     expect(groupFavoritesBySection(favorites, () => 'cucina', 4).map((s) => s.areaId)).toEqual(['cucina'])
   })
-  it('rememberFavoriteAreas annota solo i preferiti risolti e non cancella mai una stanza', () => {
+  it('rememberFavoriteAreas annota solo i preferiti senza stanza e non riscrive mai quella ricordata', () => {
     const favorites: HomeFavorite[] = [fav('light.a'), { id: 'light.b', size: 'M', areaId: 'sala' }, { id: 'light.c', size: 'S', areaId: 'bagno' }]
-    const areaOf = (id: string) => ({ 'light.a': 'cucina', 'light.b': 'sala' } as Record<string, string>)[id]
+    // light.b risolve altrove su questo tablet: la stanza ricordata non cambia (niente ping-pong fra tablet).
+    const areaOf = (id: string) => ({ 'light.a': 'cucina', 'light.b': 'studio' } as Record<string, string>)[id]
     expect(rememberFavoriteAreas(favorites, areaOf)).toEqual([
       { id: 'light.a', size: 'S', areaId: 'cucina' },
       { id: 'light.b', size: 'M', areaId: 'sala' },
       { id: 'light.c', size: 'S', areaId: 'bagno' },
     ])
+    // Due tablet in disaccordo: dopo la prima scrittura nessuno dei due ha più nulla da salvare.
+    const written = rememberFavoriteAreas([fav('light.x')], () => 'sala')!
+    expect(rememberFavoriteAreas(written, () => 'cucina')).toBeNull()
     // Già tutto annotato: nulla da salvare (nessuna scrittura a vuoto).
     expect(rememberFavoriteAreas(favorites.slice(1), areaOf)).toBeNull()
     expect(rememberFavoriteAreas([fav('light.x')], () => '_other')).toBeNull()

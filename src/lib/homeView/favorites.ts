@@ -48,9 +48,11 @@ export interface FavoriteSection {
 }
 
 /**
- * Annota su ogni preferito presente la stanza risolta adesso, così resta nella
- * sua sezione se un giorno l'entità sparisce. Tocca solo i preferiti risolti
- * (`areaIdOf` definito): mai cancella una stanza ricordata. `null` = nulla da salvare.
+ * Annota la stanza risolta adesso sui preferiti che non ne hanno ancora una, così
+ * restano nella loro sezione se un giorno l'entità sparisce. Non sovrascrive mai una
+ * stanza già ricordata: due tablet con registry momentaneamente diversi non possono
+ * alternarsi a riscriverla (la visualizzazione usa comunque l'area risolta, se c'è).
+ * `null` = nulla da salvare.
  */
 export function rememberFavoriteAreas(
   favorites: readonly HomeFavorite[],
@@ -59,7 +61,7 @@ export function rememberFavoriteAreas(
   let changed = false
   const next = favorites.map((favorite) => {
     const area = areaIdOf(favorite.id)
-    if (!area || area === OTHER_SECTION || area === favorite.areaId) return favorite
+    if (favorite.areaId || !area || area === OTHER_SECTION) return favorite
     changed = true
     return { ...favorite, areaId: area }
   })
