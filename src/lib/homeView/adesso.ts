@@ -10,6 +10,9 @@ import type { UsualSuggestion } from '../cardUsage'
 
 export const ADESSO_MAX = 4
 
+/** Chiave della voce riassuntiva degli avvisi di sicurezza che non entrano in {@link ADESSO_MAX}. */
+export const SAFETY_MORE_KEY = 'safety:more'
+
 export type AdessoKind = 'safety' | 'surfaced' | 'activity' | 'usual'
 
 export interface AdessoItem {
@@ -75,9 +78,17 @@ export function buildAdesso(input: AdessoInput): AdessoItem[] {
     push({ key: `usual:${suggestion.entityId}`, kind: 'usual', entityId: suggestion.entityId, reason: 'Di solito a quest’ora' }, suggestion.entityId)
   }
   // Ordinamento stabile per priorità (l'ordine d'inserimento fa da spareggio).
-  return items
+  const sorted = items
     .map((item, index) => ({ item, index }))
     .sort((a, b) => RANK[a.item.kind] - RANK[b.item.kind] || a.index - b.index)
-    .slice(0, max)
     .map(({ item }) => item)
+  if (sorted.length <= max) return sorted
+  if (max === 0) return []
+  // Un avviso di sicurezza non sparisce senza traccia: se il taglio ne lascerebbe fuori,
+  // l'ultimo posto diventa un riepilogo senza entità (apre il Centro di controllo).
+  if (sorted.slice(max).some((item) => item.kind === 'safety')) {
+    const hidden = sorted.slice(max - 1).filter((item) => item.kind === 'safety').length
+    return [...sorted.slice(0, max - 1), { key: SAFETY_MORE_KEY, kind: 'safety', reason: hidden === 1 ? 'Altro 1 avviso' : `Altri ${hidden} avvisi` }]
+  }
+  return sorted.slice(0, max)
 }

@@ -176,18 +176,27 @@ Otto sottosezioni (`?section=`): Adesso · Cosa ho osservato · Abitudini · Man
 
 ## Struttura Home
 
-Il kiosk è una shell **HomeView** (2026-12-07, ADR `docs/HOMEVIEW_ADR_2026-12-07.md`):
+Il kiosk è **una sola Casa** (2026-12-08: i quadranti dell'ADR `docs/HOMEVIEW_ADR_2026-12-07.md` sono rimossi su richiesta dell'utente):
 
 ```
 HomeViewShell
-├─ FaceCarousel   — quadranti sfogliabili (schermata principale)
-├─ Casa           — LayeredHome: stato, Adesso, stanze, categorie
-└─ ControlCenter  — notifiche, «Spegni tutte le luci», scene, suggerimenti, schermo, aspetto
+├─ Casa           — LayeredHome a quattro regioni fisse
+│   ├─ header 64px     ora e data (tap → timeline) · capsula di stato · bottone Centro di controllo
+│   ├─ striscia 56px   chip categorie (156px, stabili) │ «Adesso» (184px, dinamiche) · «Modifica»
+│   ├─ principale      l'unica regione che scorre: riga videocamere (opzionale), preferiti, stanza o categoria
+│   └─ riga stanze     RoomsRow
+└─ ControlCenter  — notifiche, «Spegni tutte le luci», scene, suggerimenti, schermo, «Aspetto della casa»
 ```
+
+**Geometria fissa.** Un tocco cambia solo il contenuto della tessera, mai la sua posizione o quella delle vicine. Header e striscia hanno la stessa altezza vuoti o pieni; le chip hanno larghezza fissa e le voci dinamiche stanno in coda, dopo quelle stabili. I preferiti si filtrano solo per configurazione, mai per stato: una tessera irraggiungibile resta al suo posto con «Non raggiungibile». Ogni preferito ricorda anche la sua stanza (`areaId`, annotata dal kiosk mentre l'entità esiste): se l'entità sparisce da HA, la tessera resta nella stessa sezione e le vicine non scorrono. Niente cambia schermata da solo: il reset avviene solo entrando in `dim`. Il banner «Attiva audio allarmi» galleggia in basso al centro e non sposta il layout.
 
 La home si **auto-configura** dal flusso di HA. Con i **preferiti** l'ordine è dell'utente e non si sposta mai; senza, vale il composer (uso appreso + attività). Se ci sono **Aree** in HA, la vista Stanze genera una plancia per stanza.
 
-**Card che si palesano (kiosk, 2026-10-09).** Oltre ai dispositivi scelti nel wizard, la bento mostra per il tempo necessario quelli che *stanno facendo qualcosa*: un dispositivo comandabile o un'apertura che si accende o cambia stato compare subito (stesso aspetto delle altre card, nessun badge), resta finché è acceso e per 10 minuti dopo l'ultimo cambio, poi esce. Mai sensori, movimento o videocamere. Il kiosk non mostra barre di scorrimento: lo scorrimento è solo col dito.
+**Avvisi oltre il tetto (2026-12-08).** «Adesso» mostra al massimo 4 voci. Se gli avvisi di sicurezza sono più di quanti ne entrano, l'ultima chip diventa «Altri N avvisi» e apre il Centro di controllo, dove il gruppo «Sicurezza» si apre per intero con «Mostra tutte»: un avviso non sparisce mai senza traccia. Sulla TV la striscia scorre e non c'è un Centro di controllo: lì ogni avviso di sicurezza è una voce a fuoco che apre il dettaglio, senza tetto; il limite di 4 vale solo per le altre voci. Nessuna chip rassicurante («Tutto chiuso»): con sensori offline mentirebbe.
+
+**TV: peso e spazi (2026-12-08).** Orologio e valori grandi della TV usano il peso Regular (400), non Light: a distanza il Light si assottiglia (HIG Typography). Il 500 resta vietato anche sulla TV. Tra il titolo di una sezione e le sue card ci sono 24 pt, perché una card alta a fuoco si solleva di circa 18 pt per lato. Con Riduci movimento la card a fuoco non cambia scala: resta l'anello.
+
+**Card che si palesano (kiosk, 2026-10-09; dal 2026-12-08 nella striscia «Adesso», non più nella bento).** Oltre ai dispositivi scelti nel wizard, la striscia mostra per il tempo necessario quelli che *stanno facendo qualcosa*: un dispositivo comandabile o un'apertura che si accende o cambia stato compare subito come chip (tap → dettaglio), resta finché è acceso e per 10 minuti dopo l'ultimo cambio, poi esce. Mai sensori, movimento o videocamere. Il kiosk non mostra barre di scorrimento: lo scorrimento è solo col dito.
 
 ---
 
@@ -327,7 +336,7 @@ Bottom:     pill "Riconoscimento volto" (placeholder) + Ignora / Visto
 
 ### Notte (stato: non implementata)
 
-La notte automatica si applica ai quadranti in `far` e `dim` con isteresi del sensore (entra sotto 10 lux, esce sopra 25 lux). `data-render-mode="night"` usa token rossi su tela nera. Vetro, foto e videocamere dei quadranti vengono sospesi in questa modalità. La Casa segue il tema selezionato.
+La notte automatica si applica alla Casa in `far` e `dim` con isteresi del sensore (entra sotto 10 lux, esce sopra 25 lux). `data-render-mode="night"` usa token rossi su tela nera. Vetro, foto, copertine e riga videocamere vengono sospesi in questa modalità.
 
 ---
 
@@ -400,9 +409,9 @@ Tutte le azioni verso HA usano **stato ottimistico**: UI aggiornata istantaneame
 |---|---|
 | `src/design/tokens.ts` | Tutti i token colore, raggio, spring |
 | `src/index.css` | Canvas, glass utilities, tipografia base |
-| `src/components/homeview/HomeViewShell.tsx` | Shell kiosk: quadranti, app Casa, Centro di controllo |
+| `src/components/homeview/HomeViewShell.tsx` | Shell kiosk: la Casa, Centro di controllo, presenza |
 | `src/components/widgets/WidgetGrid.tsx` | Spans per tipo di entità |
-| `src/lib/homeView/*` | Preferiti (`FAVORITE_SPAN`), quadranti (`faceLayout`), Adesso, categorie |
+| `src/lib/homeView/*` | Preferiti (`FAVORITE_SPAN`), Adesso, categorie, seme |
 | `src/components/widgets/CameraStream.tsx` | WebRTC adattivo + MJPEG fallback + talk-back |
 | `src/components/contextual/ClimateDetail.tsx` | Pannello clima (dial + MODE + FAN) |
 | `src/components/system/ConnectionOverlay.tsx` | HA-down fullscreen |
@@ -479,7 +488,7 @@ La home kiosk **si compone da sola**: nessuna tile da disporre. Quattro strati:
 | 2 · Adesso | `NowSection` (con i preferiti: solo attività e card palesate) | 3–6 card scelte dal composer (`src/lib/composer.ts`) | griglia 2/3 col, righe 170px, prima card prioritaria = col-span-2 taglia L; ingressi `.card-enter` stagger 35ms; MAI FLIP su elementi col blur |
 | 2b · Quiete | `QuietSection` | meteo esteso (2 col) + `layers/EnergyCard` (se sensori) + Momenti/SceneRow | compare solo a hero vuoto |
 | 3 · Stanze | `RoomsRow` + `EntitySheet` | chip pill 48px dalle aree HA, badge = attivi; sheet centrato con griglia card 150px, cap 24 + "Mostra tutte" | fallback senza registry: una chip "Tutti i dispositivi" |
-| 4 · Presenza | `useKioskPresence` (`src/lib/kioskPresence.ts`) | `near` (vicino, densità piena) · `far` (dopo 45 s senza tocchi: densità lontana) · `dim` (dopo 180 s, nessuna presenza HA: ≤ 1 aggiornamento/min, solo istantanee, `kiosk-burnin-shift`) · `off` (schermo spento) | fuori da `near` il primo tocco sveglia soltanto (`WakeShield`); allerte e campanello forzano `near`; dopo 120 s si torna al quadrante iniziale; tempi da `screensaver`/`kioskPresence` |
+| 4 · Presenza | `useKioskPresence` (`src/lib/kioskPresence.ts`) | `near` (vicino, densità piena) · `far` (dopo 45 s senza tocchi: densità lontana) · `dim` (dopo 180 s, nessuna presenza HA: ≤ 1 aggiornamento/min, solo istantanee, `kiosk-burnin-shift`) · `off` (schermo spento) | fuori da `near` il primo tocco sveglia soltanto (`WakeShield`); allerte e campanello forzano `near`; entrando in `dim` si chiudono dettaglio e Centro e la Casa torna in cima; tempi da `screensaver`/`kioskPresence` |
 
 **Composer**: priorità 0 sicurezza (triggered, serratura aperta di notte, smoke/water) → 1 media playing → 2 clima con `hvac_action` attiva → 3 robot/cover in movimento → 4 luci accese aggregate per area (gruppo sintetico). Isteresi: dwell 45s, max 1 swap/30s, P0 bypassa; tie-break per `entity_id` (composizione identica su ogni schermo). Spiegabilità: `reason` su ogni slot (title).
 
@@ -612,7 +621,7 @@ Fonti: `docs/HOMEVIEW_ADR_2026-12-07.md`, `docs/COMPONENT_INVENTORY.md`, token i
 ### Anatomia
 - **Zona icona = comando**: `WidgetCardIconButton`, bersaglio ≥ 44 px, `aria-pressed` per i toggle. **Zona testo = dettaglio**: apre il pannello contestuale. Niente switch iOS nelle tessere (i toggle 56×32 restano nei pannelli e nei fogli).
 - **Spenta** = vetro grigio neutro (`--tile-off-bg`). **Accesa** = superficie piena chiara, **anche in dark** (`--tile-on-bg`, strato `.widget-card-fill`: off→on anima solo `opacity`, mai il `backdrop-filter`). Dentro la tessera accesa inchiostro e colori funzionali passano alla tavolozza chiara.
-- **Un colore per categoria**, assegnato sulla shell come `--tile-accent` e uguale su ogni superficie (tessera, quadrante, TV). Il significato non è mai solo nel colore: stato scritto + glifo.
+- **Un colore per categoria**, assegnato sulla shell come `--tile-accent` e uguale su ogni superficie (tessera, striscia, TV). Il significato non è mai solo nel colore: stato scritto + glifo.
 - **Cancello a impulso** (`interaction: 'momentary-hold'`): pressione prolungata che manda un impulso, mai toggle.
 
 ### Token `--tile-*` (da `src/index.css`)

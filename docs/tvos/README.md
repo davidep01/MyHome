@@ -61,11 +61,17 @@ File principali: `apps/tvos/project.yml` (XcodeGen, la fonte del progetto),
 |---|---|---|---|
 | Preferiti stabili per stanza, taglie S/M/L e gruppi | ✅ | ✅ | `groupFavoritesBySection`, posizione bento dal kernel; taglia L occupa due righe. Senza config HomeView: seme dall'ordine esistente |
 | Fascia Adesso e categorie | ✅ | ✅ | `buildAdesso` / `buildCategories`; le palesate non spostano i preferiti |
-| Quadranti | ✅ | ✅ | Home Modular, Modular, Orologio digitale/analogico, Cornice, Meteo, Agenda, Videocamere; dati assenti omessi, precedente/successivo col telecomando |
+| Quadranti | ❌ rimossi | ❌ rimossi | 2026-12-08, richiesta utente: una sola home; il kernel non emette più `faces` (dati legacy ignorati), la TV non scarica più meteo/agenda/foto |
 | Tessere ridisegnate (2026-12-07): In riproduzione con fondo ambientale, Clima con temperatura nella zona icona, videocamere a tutta superficie, emergenze in rosso pieno | ✅ | ⚠️ parziale | Il modello `nowPlaying` aggiunge `format` (campo nuovo, la TV lo ignora finché non lo usa); `artworkPalette.ts` è puro e riusabile dal kernel per il fondo ambientale TV. Le 11 nuove chiavi icona (`Sun`, `Battery*`, `DoorOpen/Closed`, `Columns2`, `Warehouse`, `Fence`, `ScrollText`, `Activity`) hanno il simbolo SF in `CardIcon.swift`. La composizione delle tessere TV non è cambiata |
-| Schede Casa / Quadranti / Videocamere / Controlli | ✅ shell | ✅ TabView nativa | Casa iniziale; focus e paginazione nativi |
+| Schede Casa / Videocamere / Controlli | ✅ shell | ✅ TabView nativa | Casa iniziale; focus nativo |
 | Centro di controllo: luci, scene, suggerimenti, ospiti | ✅ | ✅ | servizi allowlisted, ottimismo e rollback |
-| Personalizza (preferiti/quadranti) | ✅ tablet e regia | ❌ sola lettura | editing dal tablet/regia; TV legge `devices[deviceId]` |
+| Personalizza (preferiti, aspetto) | ✅ tablet e regia | ❌ sola lettura | editing dal tablet/regia; TV legge `devices[deviceId]` |
+| Striscia categorie + «Adesso» a geometria fissa | ✅ 56px, chip a larghezza fissa | ✅ `StatusStrip` alta 120pt | «Adesso» apre il dettaglio, non comanda: la voce a fuoco non sparisce e i preferiti sotto non si spostano |
+| Preferito la cui entità non esiste più | ✅ resta al suo posto e nella sua stanza, «non disponibile» | ✅ idem (2026-12-08, RT-3) | La stanza è `HomeFavorite.areaId`, annotata dal kiosk mentre l'entità c'è (`useFavoriteAreaMemory`). Esce solo ciò che l'utente nasconde; in ospiti escono anche persone e camere |
+| Avvisi di sicurezza oltre il tetto di «Adesso» | ✅ ultima chip «Altri N avvisi» → Centro di controllo, dove ogni gruppo si apre per intero | ✅ nessun tetto per la sicurezza: ogni avviso è una voce a fuoco che apre il dettaglio | `SAFETY_MORE_KEY` in `adesso.ts` (solo kiosk); il composer non taglia più le P0, quindi il conteggio è completo |
+| Salute di HA (backend su, HA giù) | ✅ overlay «HA non raggiungibile» | ✅ evento `error` gestito, ritorno a connesso su snapshot/delta e sul ripiego REST | 2026-12-08, RT-1 |
+| Config cambiata dal tablet o dalla regia | ✅ `/api/config/stream` | ✅ ping `{"type":"config"}` nello stream HA, poll 60 s come riserva; ricarichi in fila | Il ping non porta dati (ADR del consiglio AD-4) |
+| Copertine | ✅ chiave per contenuto | ✅ richiesta immutabile (URL finale con revisione), revisione nuova = contenuto nuovo, decodifica ImageIO ≤1200 px, cache 3 | 2026-12-08, RT-2 + C-P4 |
 | Aspetto widget: automatico / trasparente / cinque tinte | ✅ | ✅ | token CSS generati in Swift, immagini inalterate; Riduci trasparenza rispettato |
 | Notte automatica e prossimità/dim | ✅ | ❌ | TV senza sensore di luce; standby e salvaschermo gestiti da tvOS |
 | Modalità ospiti | ✅ | ✅ | stessa entità HA, regole pure `guestMode.ts`: nasconde dati personali/camere/agenda/foto/impostazioni; uscita hold 2 s; serrature/cancelli hold + conferma |
@@ -93,7 +99,7 @@ File principali: `apps/tvos/project.yml` (XcodeGen, la fonte del progetto),
 | Overlay HA giù e riconnessione | ✅ | ✅ | |
 | Light / Dark | ✅ automatico | ✅ aspetto di sistema | niente sensore di luce sulla TV |
 | Ambient, salvaschermo, presence wake, wake lock | ✅ | ❌ | li governa tvOS (salvaschermo e standby) |
-| Meteo, agenda, energia, timer, rifiuti | ✅ | ✅ nei quadranti | modelli informativi da `buildModularWidgets`, nessuna duplicazione Swift |
+| Meteo, agenda, energia, timer, rifiuti | 🟡 meteo ed energia nella Casa vuota (QuietSection) | 🟡 capsula di stato | i widget informativi dei quadranti (`buildModularWidgets`) sono rimossi con loro |
 | Notizie, timeline e AI | ✅ | ❌ | restano kiosk/regia; fuori dallo scope HomeView TV |
 | Comandi remoti dalla regia | ✅ (Fully) | `reload`, `say`, `audioTest` | schermo e riavvio sono di tvOS |
 | Aggiornamenti | ricarica pagina | tvsign (GitHub release o upload) | |
@@ -203,7 +209,7 @@ HomeView v2 (2026-12-07), verificata su Xcode 27.2 / simulatore tvOS 27.2:
   taglia L, privacy ospiti, preferenze per dispositivo, gruppi, modular condiviso,
   bridge JSC e fallback Ring nel campanello.
 - Smoke test `HomeViewNavigationUITests` riuscito in light e dark: quattro schede
-  raggiungibili, ingresso ai quadranti col telecomando, controlli entro lo schermo.
+  raggiungibili, nessuna scheda Quadranti, focus sulla barra delle schede.
   Screenshot e risultati sotto `output/tvos-wp13/` (ignorati da Git).
 - Corretti nel collaudo: colore secondario ricorsivo sulle card spente; HLS
   presunto sulle camere Ring del campanello; flussi che potevano riattivarsi in

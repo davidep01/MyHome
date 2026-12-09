@@ -24,9 +24,12 @@ function clientContext(): 'desktop' | 'tablet' {
 
 export async function request<T>(
   path: string,
-  options?: RequestInit,
+  options?: RequestInit & {
+    /** Scrittura di fondo: un 401/403 non svuota la cache offline del layout. */
+    background?: boolean
+  },
 ): Promise<T> {
-  const { headers: optionHeaders, ...requestOptions } = options ?? {}
+  const { headers: optionHeaders, background, ...requestOptions } = options ?? {}
   const controller = new AbortController()
   const parent = requestOptions.signal
   const abort = () => controller.abort(parent?.reason)
@@ -45,7 +48,7 @@ export async function request<T>(
     },
   })
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) clearTabletLayoutCache()
+    if (!background && (res.status === 401 || res.status === 403)) clearTabletLayoutCache()
     if (res.status === 401 && !path.startsWith('/auth/') && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('myhome:auth-required'))
     }
@@ -240,6 +243,8 @@ export interface HomeFavorite {
   /** entityId oppure `group:<id>` */
   id: string
   size: FavoriteSize
+  /** Stanza ricordata: tiene il preferito nella sua sezione anche se l'entità sparisce da HA. */
+  areaId?: string
 }
 export type FaceKind = 'homeModular' | 'modular' | 'clock' | 'photos' | 'weather' | 'calendar' | 'homeCamera'
 export type ModularWidget = 'clock' | 'weather' | 'calendar' | 'waste' | 'energy' | 'timer' | 'media' | `sensor:${string}`

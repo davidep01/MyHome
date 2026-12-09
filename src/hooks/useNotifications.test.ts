@@ -102,3 +102,20 @@ it('stays silent when a hidden (not configured) device goes offline', () => {
   )
   expect(notifications.map((n) => n.entityId)).toEqual(['light.sala'])
 })
+
+it('allarme scattato, sirena e serratura aperta di notte sono avvisi di sicurezza, come in «Adesso»', () => {
+  const alarm = entity('alarm_control_panel.casa', 'triggered', { friendly_name: 'Allarme' })
+  const siren = entity('siren.esterna', 'on', { friendly_name: 'Sirena' })
+  const lock = entity('lock.ingresso', 'unlocked', { friendly_name: 'Ingresso' })
+  const quiet = [entity('alarm_control_panel.b', 'armed_away', {}), entity('siren.b', 'off', {}), entity('lock.b', 'locked', {})]
+  const all = Object.fromEntries([alarm, siren, lock, ...quiet].map((e) => [e.entity_id, e])) as HassEntities
+  const atNight = notificationsFromEntities(all, { now: new Date(2026, 11, 8, 23, 30) }).filter((n) => n.type === 'safety')
+  expect(atNight.map((n) => [n.entityId, n.message, n.severity])).toEqual([
+    ['alarm_control_panel.casa', 'Allarme in corso', 'critical'],
+    ['siren.esterna', 'Sirena attiva', 'critical'],
+    ['lock.ingresso', 'Serratura aperta di notte', 'warning'],
+  ])
+  // Di giorno una serratura aperta è normale: nessun avviso, come nel composer.
+  const byDay = notificationsFromEntities(all, { now: new Date(2026, 11, 8, 14, 0) }).filter((n) => n.type === 'safety')
+  expect(byDay.map((n) => n.entityId)).toEqual(['alarm_control_panel.casa', 'siren.esterna'])
+})

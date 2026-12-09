@@ -155,7 +155,7 @@ final class CameraSession {
             do {
                 let (data, response) = try await client.image(url)
                 guard !Task.isCancelled, let self else { return }
-                guard let image = UIImage(data: data) else { throw BackendError.http(502, nil) }
+                guard let image = ImageDecoding.downscaled(data) else { throw BackendError.http(502, nil) }
                 let header = response.value(forHTTPHeaderField: "X-Snapshot-At").flatMap(Self.parseInstant)
                 self.snapshot = image
                 self.snapshotAt = declared ?? header ?? Self.nowMs
@@ -269,7 +269,6 @@ final class CameraPool {
     private var visible: Set<String> = []
     private var sectionVisible = true
     private var suspended = true
-    private var snapshotsOnly = false
     private weak var model: AppModel?
 
     func attach(_ model: AppModel) { self.model = model }
@@ -302,11 +301,6 @@ final class CameraPool {
         reconcile()
     }
 
-    func setSnapshotsOnly(_ value: Bool) {
-        snapshotsOnly = value
-        reconcile()
-    }
-
     func setSuspended(_ value: Bool) {
         guard value != suspended else { return }
         suspended = value
@@ -329,7 +323,7 @@ final class CameraPool {
                 ]),
             ])
         }
-        let live = snapshotsOnly ? Set<String>() : Set(kernel.allocateLiveSlots(candidates, context: "grid"))
+        let live = Set(kernel.allocateLiveSlots(candidates, context: "grid"))
         for tile in tiles {
             let mode: CameraSession.Mode = !visible.contains(tile.entityId) ? .off : live.contains(tile.entityId) ? .live : .snapshot
             sessions[tile.entityId]?.activate(mode)

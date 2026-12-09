@@ -2,6 +2,8 @@
 
 Data: 2026-12-07 · Stato: **proposta** (da approvare) · Base: [PIANO_UX_KIOSK_2026-11-27.md](PIANO_UX_KIOSK_2026-11-27.md) §2, §4, §5, §7 · Inventario: [COMPONENT_INVENTORY.md](COMPONENT_INVENTORY.md) · TV: [tvos/README.md](tvos/README.md)
 
+> **Aggiornamento 2026-12-08 — quadranti rimossi.** L'utente ha chiesto: «togli i quadranti, voglio solo una home ben strutturata; quando clicco su un widget non deve fuggire». Kiosk e Apple TV hanno ora una sola Casa a geometria fissa (header, striscia categorie+«Adesso», regione principale che scorre, stanze); niente carosello, gesti dai bordi né ritorno automatico al quadrante. Restano valide le parti su preferiti stabili per stanza, tessere, Centro di controllo, presenza e ospiti. Dettagli in `CLAUDE.md` §4.7 e `docs/DESIGN_SYSTEM.md` «Struttura Home».
+
 ## 0. Decisione e perimetro
 
 **Decisione dell'utente (oggi):** «Voglio la stessa interfaccia di HomeView di Apple a livello di UI e UX». Il piano UX del 27/11 aveva escluso la *copia dell'aspetto* (§2.3). Questa ADR la sostituisce: **adottiamo struttura, navigazione, gesti, densità e modalità di resa di HomeView**, ma restano esclusi asset e marchi Apple (SF Symbols, Snoopy, nomi, icone HomeKit). Al loro posto usiamo l'iconografia animata di `src/components/icons/animated.tsx`.

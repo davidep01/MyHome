@@ -78,29 +78,8 @@ struct HomeView: View {
                 firstScreen
                     .frame(height: Self.firstScreenHeight, alignment: .top)
                 if let home = model.home {
-                    if let categories = home.categories, !categories.isEmpty {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 28) {
-                                ForEach(categories) { category in
-                                    Button("\(category.label) · \(category.summary)") { openSheet(.category(category.id)) }
-                                }
-                            }.padding(.vertical, 16)
-                        }
-                    }
-                    if let adesso = home.adesso, !adesso.isEmpty {
-                        SectionTitle("Adesso")
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 32) {
-                                ForEach(adesso) { slot in
-                                    if let card = slot.card {
-                                        Button { open(slot) } label: { CardView(card: card, reason: slot.reason) }
-                                            .buttonStyle(SIMICardButtonStyle())
-                                            .frame(width: 440, height: 260)
-                                    }
-                                }
-                            }.padding(.vertical, 16)
-                        }
-                    }
+                    StatusStrip(categories: home.categories ?? [], adesso: home.adesso ?? [],
+                                category: { openSheet(.category($0)) }, entity: { openSheet(.entity($0)) })
                     if let sections = home.sections, !sections.isEmpty {
                         FavoriteSectionsView(sections: sections, focus: $focus) { openSheet(.entity($0)) }
                     } else if !home.hero.isEmpty {
@@ -172,12 +151,14 @@ struct HomeView: View {
                     .onScrollVisibilityChange(threshold: 0.2) { pool.setSectionVisible($0) }
                 }
                 HStack(alignment: .top, spacing: Self.spacing) {
-                    VStack(alignment: .leading, spacing: 12) {
+                    // 24 pt come «Telecamere»: una card alta a fuoco si solleva di ~18 pt
+                    // per lato e con 12 pt copriva il titolo della sezione.
+                    VStack(alignment: .leading, spacing: 24) {
                         SectionTitle("In riproduzione")
                         nowPlayingTile
                     }
                     .frame(maxWidth: .infinity)
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 24) {
                         SectionTitle("In casa")
                         HomeInfoList(items: home.homeInfo ?? [], focus: $focus, select: selectInfo)
                     }
@@ -298,6 +279,43 @@ struct HomeView: View {
 
     private func updateSuspension() {
         pool.setSuspended(!visible || scenePhase != .active || sheet != nil || fullscreen != nil)
+    }
+}
+
+/// Striscia unica sotto la prima schermata, ad altezza FISSA: prima le categorie
+/// (stabili), poi «Adesso» (dinamico, in coda). Accendere o spegnere qualcosa
+/// cambia le voci della striscia ma mai la posizione dei preferiti sotto: la
+/// cornice resta anche quando è vuota. «Adesso» apre il dettaglio, non comanda.
+struct StatusStrip: View {
+    let categories: [HomeCategory]
+    let adesso: [HeroSlot]
+    let category: (String) -> Void
+    let entity: (String) -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 28) {
+                ForEach(categories) { item in
+                    Button("\(item.label) · \(item.summary)") { category(item.id) }
+                }
+                if !adesso.isEmpty {
+                    Text("Adesso")
+                        .font(SIMIFont.bodyStrong)
+                        .foregroundStyle(palette.inkSecondary)
+                        .padding(.leading, categories.isEmpty ? 0 : 24)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(adesso) { slot in
+                        // Il kernel manda ogni avviso di sicurezza come voce a fuoco: nessun riepilogo muto.
+                        if let card = slot.card {
+                            Button("\(card.title) · \(slot.reason)") { entity(card.entityId) }
+                        }
+                    }
+                }
+            }.padding(.vertical, 16)
+        }
+        .frame(height: 120)
+        .focusSection()
     }
 }
 

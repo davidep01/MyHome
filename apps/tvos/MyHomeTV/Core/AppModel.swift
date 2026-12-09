@@ -29,7 +29,14 @@ final class AppModel {
         }
     }
     /// Il backend raggiunge Home Assistant? (evento `status` dello stream)
-    private(set) var haConnected = true
+    private(set) var haConnected = true {
+        didSet {
+            guard haConnected != oldValue else { return }
+            haDownSince = haConnected ? nil : Date()
+        }
+    }
+    /// Da quando Home Assistant non risponde (il server S.I.M.I. sì).
+    private(set) var haDownSince: Date?
     private(set) var entities: [String: HAEntity] = [:]
     private(set) var home: KernelHomeOutput?
     private(set) var kernelError: String?
@@ -48,9 +55,6 @@ final class AppModel {
     private(set) var selectedPlayerId: String?
     private var lastCommandedPlayerId: String?
     private var layout: JSONValue?
-    private var faceWeather: JSONValue?
-    private var faceCalendar: JSONValue?
-    private var facePhotos: JSONValue?
     private var registry: JSONValue?
     private var usage: JSONValue = .object([:])
     private var lastInteractionAt: Double = 0
@@ -76,7 +80,6 @@ final class AppModel {
     }
     var guestModeEntityId: String? { layout?["kiosk"]?["guestModeEntityId"]?.string }
     var guestMode: Bool { kernel?.guestMode(entityId: guestModeEntityId, entity: guestModeEntityId.flatMap { entities[$0] }) ?? false }
-    var preferredFaceId: String? { layout?["homeView"]?["devices"]?[deviceId]?["startFaceId"]?.string }
     var deviceId: String { settings.deviceId }
     var doorbells: [JSONValue] { layout?["doorbells"]?.array ?? [] }
     var dashboardName: String? { layout?["dashboardName"]?.string }
@@ -247,12 +250,18 @@ final class AppModel {
         return count
     }
 
+    /// Stati arrivati dal ripiego REST. `/api/ha/states` è un proxy diretto verso HA:
+    /// se risponde, HA è raggiungibile e l'avviso «non raggiungibile» deve sparire.
+    func applyPolledStates(_ states: [JSONValue]) {
+        replaceAll(states)
+        transport = .poll
+        offlineSince = nil
+        haConnected = true
+    }
+
     private func pollOnce(client: BackendClient) async {
         do {
-            let states = try await client.states()
-            replaceAll(states)
-            transport = .poll
-            offlineSince = nil
+            applyPolledStates(try await client.states())
         } catch {
             transport = .offline
             if offlineSince == nil { offlineSince = Date() }
@@ -272,12 +281,14 @@ final class AppModel {
         let value: JSONValue?
     }
 
-    private func handle(_ event: SSEEvent, lastEventId id: String?) {
+    func handle(_ event: SSEEvent, lastEventId id: String?) {
         if let id { lastEventId = id }
         switch event.event {
         case "ready":
             transport = .stream
             offlineSince = nil
+        case "config":
+            Task { await reloadLayout() }
         case "states":
             guard let payload = try? decoder.decode(StreamPayload.self, from: Data(event.data.utf8)) else { return }
             apply(payload)
@@ -291,6 +302,7 @@ final class AppModel {
         case "snapshot":
             replaceAll(payload.entities ?? [])
             transport = .stream
+            haConnected = true
             offlineSince = nil
         case "delta":
             for raw in payload.changed ?? [] {
@@ -298,10 +310,18 @@ final class AppModel {
                 if !entity.id.isEmpty { entities[entity.id] = entity }
             }
             for id in payload.removed ?? [] { entities[id] = nil }
+            haConnected = true
             scheduleCompose()
         case "status":
             haConnected = payload.connected ?? true
             scheduleCompose()
+        case "error":
+            // Modalità poll: il backend non raggiunge HA.
+            haConnected = false
+            scheduleCompose()
+        case "config":
+            // Ping senza contenuto: la config è cambiata, si ricarica subito il layout.
+            Task { await reloadLayout() }
         case "doorbell-test":
             if let id = payload.doorbellId { showDoorbellTest(id) }
         case "kiosk-command":
@@ -345,7 +365,6 @@ final class AppModel {
             let input = KernelHomeInput(
                 entities: raw,
                 homeView: layout?["homeView"], groups: layout?["groups"], deviceId: deviceId, guestMode: guestMode,
-                weather: faceWeather, calendar: guestMode ? nil : faceCalendar, photos: guestMode ? nil : facePhotos,
                 deviceOverrides: layout?["deviceOverrides"],
                 hiddenEntities: layout?["hiddenEntities"]?.array?.compactMap(\.string) ?? [],
                 doorbells: layout?["doorbells"],
@@ -367,6 +386,33 @@ final class AppModel {
         }
     }
 
+    /// Ricarica il layout della casa (poll ogni 60 s e ping `config` dello stream).
+    /// Le richieste sono in fila: un ping che arriva durante un ricaricamento ne chiede un
+    /// altro DOPO, così una risposta vecchia non può mai arrivare per ultima e sovrascrivere la nuova.
+    func reloadLayout() async {
+        if layoutReloading { layoutReloadAgain = true; return }
+        layoutReloading = true
+        defer { layoutReloading = false }
+        repeat {
+            layoutReloadAgain = false
+            let fetch = layoutFetcher ?? { [client] in
+                guard let client else { throw BackendError.invalidServer }
+                return try await client.homeLayout()
+            }
+            if let next = try? await fetch(), next != layout {
+                layout = next
+                scheduleCompose()
+            }
+        } while layoutReloadAgain
+    }
+
+    /// Solo per i test: sostituisce `client.homeLayout()`.
+    var layoutFetcher: (() async throws -> JSONValue)?
+    private var layoutReloading = false
+    private var layoutReloadAgain = false
+    /// Ultimo layout applicato (letto dai test).
+    var currentLayout: JSONValue? { layout }
+
     /// Scadenze che maturano col tempo (card che si palesano, riordino a home ferma),
     /// heartbeat della flotta, config e registry aggiornati.
     private func runHousekeeping() async {
@@ -374,17 +420,7 @@ final class AppModel {
         while !Task.isCancelled {
             if seconds % 60 == 0 {
                 await sendHeartbeat()
-                if let client {
-                    faceWeather = try? await client.get("/api/weather/current")
-                    if !guestMode {
-                        faceCalendar = try? await client.get("/api/calendar")
-                        facePhotos = try? await client.get("/api/screensaver")
-                    } else { faceCalendar = nil; facePhotos = nil }
-                }
-                if seconds > 0, let client, let next = try? await client.homeLayout(), next != layout {
-                    layout = next
-                    scheduleCompose()
-                }
+                if seconds > 0 { await reloadLayout() }
             }
             if seconds > 0, seconds % 600 == 0, let client, let next = try? await client.registry() {
                 registry = next

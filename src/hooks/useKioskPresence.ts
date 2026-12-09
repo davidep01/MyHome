@@ -8,7 +8,7 @@ import { useFullyKioskStore } from '../store/fullyKiosk'
 import { useHomeViewStore } from '../store/homeView'
 import { useThemeStore } from '../store/theme'
 
-/** Tick lento: basta per `nearSeconds`/`idleSeconds`/`returnToFaceSeconds`; il reducer non cambia stato → nessun render. */
+/** Tick lento: basta per `nearSeconds`/`idleSeconds`; il reducer non cambia stato → nessun render. */
 export const PRESENCE_TICK_MS = 2000
 const DEFAULT_AMBIENT_BRIGHTNESS = 28
 
@@ -123,25 +123,24 @@ export interface UseKioskPresenceOptions {
   wakeEntityId?: string
   settings?: KioskSettings['screensaver']
   nearSeconds?: number
-  returnToFaceSeconds?: number
   forceWake?: boolean
 }
 
 /**
  * Presenza del kiosk (ADR HomeView §1.2): sostituisce la logica idle/presenza di
- * `AmbientLayer`. Alimenta `useHomeViewStore` (near/far/dim/off + ritorno al
- * quadrante). In `dim` abbassa la luminosità tramite il bridge Fully già esistente
+ * `AmbientLayer`. Alimenta `useHomeViewStore` (near/far/dim/off; il reset della
+ * schermata avviene solo all'ingresso in `dim`). In `dim` abbassa la luminosità tramite il bridge Fully già esistente
  * (`reportKioskScreensaver`); l'anti burn-in è `kiosk-burnin-shift` sulla shell.
  */
-export function useKioskPresence({ wakeEntityId, settings, nearSeconds, returnToFaceSeconds, forceWake = false }: UseKioskPresenceOptions): void {
+export function useKioskPresence({ wakeEntityId, settings, nearSeconds, forceWake = false }: UseKioskPresenceOptions): void {
   const dimEnabled = settings?.enabled !== false
   const brightness = settings?.brightness ?? DEFAULT_AMBIENT_BRIGHTNESS
   const envRef = useRef({ forceWake, dimEnabled, wakeEntityId })
   useEffect(() => { envRef.current = { forceWake, dimEnabled, wakeEntityId } })
 
   useEffect(() => {
-    useHomeViewStore.getState().setConfig(presenceConfig({ nearSeconds, idleSeconds: settings?.idleSeconds, returnToFaceSeconds }))
-  }, [nearSeconds, settings?.idleSeconds, returnToFaceSeconds])
+    useHomeViewStore.getState().setConfig(presenceConfig({ nearSeconds, idleSeconds: settings?.idleSeconds }))
+  }, [nearSeconds, settings?.idleSeconds])
 
   useEffect(() => {
     const driver = startPresenceDriver({

@@ -2,12 +2,12 @@ import { performEntityAction } from '../../lib/entityActions'
 import { computeInsights } from '../../lib/insights'
 import { useAreaIndex } from '../../hooks/useAreaIndex'
 import { useScenes } from '../../hooks/useScenes'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { StatusHeader } from './layers/StatusHeader'
 import { FavoritesSections } from './FavoritesSections'
 import { FavoritesEditor } from './FavoritesEditor'
-import { AdessoBand } from './AdessoBand'
-import { CategoryBar } from './categories/CategoryBar'
+import { AdessoChips } from './AdessoChips'
+import { CategoryChips } from './categories/CategoryChips'
 import { CategoryView } from './categories/CategoryView'
 import { buildCategories, type CategoryId } from '../../lib/homeView/categories'
 import { useHomeViewConfig } from '../homeview/useHomeViewConfig'
@@ -39,13 +39,19 @@ import { useDashboardEntityCuration } from '../../hooks/useDashboardEntityCurati
 import { isDashboardCardEntity } from '../../lib/entityVisibility'
 
 /**
- * Home a strati (DOMINICA M1): si compone da sola, zero gestione.
- *   1. StatusHeader — ora, temperature, notifiche e chip-anomalia.
- *   2. Monitoraggio — prima fila stabile di tre camere.
- *   3. Adesso — card scelte per rilevanza dal composer (o Momenti se quiete).
+ * Home a geometria fissa: quattro regioni, righe `auto | auto | 1fr | auto`.
+ *   1. Header — ora/data, stato e Centro di controllo (altezza fissa).
+ *   2. Striscia — categorie, poi «Adesso»; scorre in orizzontale, altezza fissa.
+ *   3. Principale — l'unica regione che scorre: preferiti (o stanza/categoria attiva).
  *   4. Stanze — seleziona una dashboard kiosk dedicata, non un popup.
+ * Niente di dinamico sta sopra i preferiti: toccare una tessera non sposta nulla.
  */
-export function LayeredHome() {
+export function LayeredHome({ headerTrailing, night = false }: {
+  /** Estremità destra dell'header (nella shell: il Centro di controllo). */
+  headerTrailing?: ReactNode
+  /** Resa notturna: niente videocamere, foto o video. */
+  night?: boolean
+}) {
   const { data: layout } = useTabletLayout('home')
   const homeView = useHomeViewConfig(layout)
   const guest = useGuestMode()
@@ -75,6 +81,8 @@ export function LayeredHome() {
     ? groups?.some((group) => `group:${group.id}` === id)
     : !layout?.hiddenEntities?.includes(id) && !curationExcluded.has(id) && isDashboardCardEntity(id, layout?.deviceOverrides)
       && layout?.deviceOverrides[id]?.hero !== 'never' && (!guest || !isPersonalEntity(entities[id] ?? id)))
+  // La notte sospende i flussi ma non smonta la fila: nessun salto al risveglio.
+  const camerasAllowed = !guest
   const [alertSheet, setAlertSheet] = useState<RoomTarget | null>(null)
   const [activeRoomKey, setActiveRoomKey] = useState<string | null>(null)
   const [timelineOpen, setTimelineOpen] = useState(false)
@@ -132,9 +140,9 @@ export function LayeredHome() {
 
   return (
     <div className="relative isolate h-full overflow-hidden">
-      <DuskLayer />
+      {!night && <DuskLayer />}
       <div
-        className="relative z-[1] mx-auto grid h-full w-full max-w-[1440px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-[clamp(10px,1.8vh,20px)] overflow-hidden"
+        className="relative z-[1] mx-auto grid h-full w-full max-w-[1440px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-[clamp(10px,1.8vh,20px)] overflow-hidden"
         style={{
           paddingTop: 'calc(clamp(10px, 2vh, 20px) + env(safe-area-inset-top))',
           paddingRight: 'calc(clamp(16px, 2vw, 28px) + env(safe-area-inset-right))',
@@ -149,32 +157,39 @@ export function LayeredHome() {
           onAlertTap={openAlert}
           onAlertAction={runAlertAction}
           onClockTap={guest ? undefined : () => setTimelineOpen(true)}
-          cameraRowVisible={!guest && cameraRowVisible}
-          onCameraRowToggle={guest ? undefined : () => {
+          cameraRowVisible={camerasAllowed && cameraRowVisible}
+          trailing={headerTrailing}
+          onCameraRowToggle={!camerasAllowed ? undefined : () => {
             if (!cameraRowVisible) setActiveRoomKey(null)
             toggleCameraRow()
           }}
         />
 
-        <div className="min-h-0 overflow-hidden">
-          {category ? <CategoryView category={category} overrides={layout?.deviceOverrides} onClose={() => setCategoryId(null)} /> : activeRoom ? (
+        <nav className="hv-strip" aria-label="Categorie e adesso">
+          <div className="hv-strip-scroll">
+            <CategoryChips categories={categories} onSelect={(c) => { setActiveRoomKey(null); setCategoryId(c.id) }} />
+            <AdessoChips composed={composed} overrides={layout?.deviceOverrides} hidden={layout?.hiddenEntities} />
+          </div>
+          {!guest && <button type="button" className="hv-home-button hv-strip-edit" onClick={() => setEditorOpen(true)}>Modifica</button>}
+        </nav>
+
+        <main className="hv-main">
+          {category ? <CategoryView category={category} overrides={layout?.deviceOverrides} onClose={() => setCategoryId(null)} camerasSuspended={night} /> : activeRoom ? (
             <RoomDashboard
               room={activeRoom}
               overrides={layout?.deviceOverrides}
-              cameraStreamsEnabled={!guest && cameraRowVisible}
+              cameraStreamsEnabled={camerasAllowed && cameraRowVisible}
+              camerasSuspended={night}
             />
           ) : (
             <div className="hv-home-content">
-              <div className="hv-home-toolbar"><h1 className="hv-home-heading">Casa</h1>{!guest && <button className="hv-home-button" onClick={() => setEditorOpen(true)}>Modifica preferiti</button>}</div>
-              <CategoryBar categories={categories} onSelect={(c) => setCategoryId(c.id)} />
               {nothingConfigured && <EmptyHomeHint />}
-              {!guest && cameraRowVisible && <CameraMonitoringRow entityIds={cameraIds} overrides={layout?.deviceOverrides} compact />}
-              <AdessoBand composed={composed} overrides={layout?.deviceOverrides} hidden={layout?.hiddenEntities} />
+              {camerasAllowed && cameraRowVisible && <CameraMonitoringRow entityIds={cameraIds} overrides={layout?.deviceOverrides} compact suspended={night} />}
               {favorites.length ? <FavoritesSections favorites={favorites} sectionOrder={homeView?.sectionOrder} overrides={layout?.deviceOverrides} groups={groups} />
-                : <div><p className="hv-home-empty">Nessun preferito. Scegli i dispositivi con «Modifica preferiti».</p><QuietSection /></div>}
+                : <div><p className="hv-home-empty">Nessun preferito. Scegli i dispositivi con «Modifica».</p><QuietSection /></div>}
             </div>
           )}
-        </div>
+        </main>
 
         <RoomsRow
           hiddenEntities={layout?.hiddenEntities}

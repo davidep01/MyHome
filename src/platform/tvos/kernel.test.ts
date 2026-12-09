@@ -242,13 +242,12 @@ describe('HomeView v2 Apple TV', () => {
     const next = composeHomeView({ ...input, nowMs: NOW + 100_000, usage: {}, entities: { ...entities, 'light.a': entity('light.a', 'on') } })
     expect(next.sections[0].items.map((item) => item.key)).toEqual(first.sections[0].items.map((item) => item.key))
   })
-  it('ospiti: niente persone, camere, foto, agenda o suggerimenti personali', () => {
+  it('ospiti: niente persone, camere o suggerimenti personali', () => {
     const out = composeHomeView({ entities, deviceOverrides: overrides, guestMode: true, nowMs: NOW, connected: true,
       homeView: { favorites: [{ id: 'person.davide', size: 'S' }, { id: 'light.a', size: 'S' }],
         faces: [{ id: 'p', kind: 'photos' }, { id: 'c', kind: 'homeCamera' }, { id: 'a', kind: 'calendar' }] } })
     expect(out.sections.flatMap((section) => section.items.map((item) => item.entityId))).toEqual(['light.a'])
     expect(out.cameras).toEqual([])
-    expect(out.faces.map((face) => face.kind)).toEqual(['clock'])
     expect(JSON.stringify(out)).not.toContain('person.davide')
   })
   it('preferenze per dispositivo e gruppi: stessa fonte della casa', () => {
@@ -257,15 +256,70 @@ describe('HomeView v2 Apple TV', () => {
       homeView: { favorites: [{ id: 'group:salotto', size: 'M' }], faces: [{ id: 'home', kind: 'homeModular' }, { id: 'clock', kind: 'clock' }],
         appearance: 'clear', devices: { tv: { faceIds: ['clock'], appearance: 'tinted', tint: 'sage' } } } })
     expect(out.appearance).toEqual({ mode: 'tinted', tint: 'sage' })
-    expect(out.faces.map((face) => face.id)).toEqual(['clock'])
     expect(out.sections[0].items[0].card).toMatchObject({ title: 'Salotto', state: '1 acceso' })
     expect(out.sections[0].items[0].card?.primary).toBeUndefined()
   })
-  it('Modular usa il modello puro condiviso e filtra Agenda per gli ospiti', () => {
-    const out = composeHomeView({ entities, nowMs: NOW, connected: true, guestMode: true,
-      homeView: { favorites: [], faces: [{ id: 'm', kind: 'modular', widgets: ['clock', 'calendar', 'weather'] }] },
-      weather: { temp: 20.5, description: 'Sereno', city: 'Sirolo' } })
-    expect(out.faces[0].widgets.map((widget) => widget.id)).toEqual(['clock', 'weather'])
-    expect(out.faces[0].widgets[1]).toMatchObject({ title: 'Sirolo', value: '20,5° · Sereno' })
+  it('i quadranti salvati nei dati legacy non producono più nulla: la TV ha solo la home', () => {
+    const out = composeHomeView({ entities, deviceOverrides: overrides, nowMs: NOW, connected: true,
+      homeView: { favorites: [{ id: 'light.a', size: 'S' }], faces: [{ id: 'm', kind: 'modular', widgets: ['clock', 'weather'] }, { id: 'c', kind: 'clock' }] } })
+    expect(out).not.toHaveProperty('faces')
+    expect(out.sections[0].items.map((item) => item.entityId)).toEqual(['light.a'])
+  })
+  it('un preferito la cui entità manca resta al suo posto, non disponibile, e le vicine non si spostano', () => {
+    const homeView = { favorites: [{ id: 'light.b', size: 'M' as const }, { id: 'light.sparita', size: 'S' as const }, { id: 'light.a', size: 'S' as const }], faces: [] }
+    const withAll = composeHomeView({ entities: { ...entities, 'light.sparita': entity('light.sparita', 'on') }, deviceOverrides: overrides, homeView, nowMs: NOW, connected: true })
+    const missing = composeHomeView({ entities, deviceOverrides: overrides, homeView, nowMs: NOW, connected: true })
+    const place = (out: typeof withAll) => out.sections.flatMap((section) => section.items.map((item) => [item.entityId, item.col, item.row]))
+    expect(place(missing)).toEqual(place(withAll))
+    const gone = missing.sections.flatMap((section) => section.items).find((item) => item.entityId === 'light.sparita')
+    expect(gone?.card?.isActive).toBe(false)
+    expect(gone?.card?.availabilityText).toBeTruthy()
+  })
+  it('un preferito nascosto dall’utente esce, uno solo assente no', () => {
+    const out = composeHomeView({ entities, deviceOverrides: overrides, hiddenEntities: ['light.a'], nowMs: NOW, connected: true,
+      homeView: { favorites: [{ id: 'light.a', size: 'S' }, { id: 'light.sparita', size: 'S' }], faces: [] } })
+    expect(out.sections.flatMap((section) => section.items.map((item) => item.entityId))).toEqual(['light.sparita'])
+  })
+  it('ospiti: un preferito personale assente non ricompare come tessera non disponibile', () => {
+    const out = composeHomeView({ entities: {}, deviceOverrides: overrides, guestMode: true, nowMs: NOW, connected: true,
+      homeView: { favorites: [{ id: 'person.ospite', size: 'S' }, { id: 'camera.ingresso', size: 'S' }], faces: [] } })
+    expect(out.sections.flatMap((section) => section.items)).toEqual([])
+  })
+  it('sulla TV ogni avviso di sicurezza è una voce apribile, anche oltre il tetto di quattro', () => {
+    // Anche sirene non configurate: la sicurezza non dipende dall'opt-in.
+    const sirens = Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`siren.s${k}`, entity(`siren.s${k}`, 'on')]))
+    const smoke = Object.fromEntries(['a', 'b'].map((x) => [`binary_sensor.fumo_${x}`, entity(`binary_sensor.fumo_${x}`, 'on', { device_class: 'smoke' })]))
+    const out = composeHomeView({ entities: { ...sirens, ...smoke, 'light.sala': entity('light.sala', 'on') },
+      deviceOverrides: { 'light.sala': { enabled: true } }, nowMs: NOW, connected: true, homeView: { favorites: [], faces: [] } })
+    expect(out.adesso.map((slot) => slot.entityId).sort()).toEqual([...Object.keys(sirens), ...Object.keys(smoke)].sort())
+    expect(out.adesso.every((slot) => slot.card?.entityId === slot.entityId && slot.priority === 0)).toBe(true)
+    expect(out.adesso.some((slot) => slot.key === 'safety:more')).toBe(false)
+  })
+  it('sulla TV con pochi avvisi il tetto di quattro vale per il resto', () => {
+    const smoke = { 'binary_sensor.fumo': entity('binary_sensor.fumo', 'on', { device_class: 'smoke' }) }
+    const lights = Object.fromEntries(Array.from({ length: 6 }, (_, k) => [`light.l${k}`, entity(`light.l${k}`, 'on')]))
+    const out = composeHomeView({ entities: { ...smoke, ...lights }, deviceOverrides: Object.fromEntries(Object.keys(lights).map((id) => [id, { enabled: true }])),
+      nowMs: NOW, connected: true, usage: {}, homeView: { favorites: [], faces: [] } })
+    expect(out.adesso.length).toBeLessThanOrEqual(4)
+    expect(out.adesso[0].entityId).toBe('binary_sensor.fumo')
+  })
+  it('con le stanze: un preferito sparito resta nella sua sezione e la vicina non avanza', () => {
+    const registry = { areas: [{ area_id: 'sala', name: 'Sala' }, { area_id: 'cucina', name: 'Cucina' }], devices: [], entities: [] } as unknown as Parameters<typeof composeHomeView>[0]['registry']
+    const rooms = {
+      'light.sala_lampada': entity('light.sala_lampada', 'on', { friendly_name: 'Lampada Sala' }),
+      'light.sala_faretti': entity('light.sala_faretti', 'off', { friendly_name: 'Faretti Sala' }),
+      'light.cucina': entity('light.cucina', 'off', { friendly_name: 'Luce Cucina' }),
+    }
+    // La stanza è stata ricordata dal kiosk mentre l'entità c'era (useFavoriteAreaMemory).
+    const homeView = { favorites: [{ id: 'light.sala_lampada', size: 'S' as const, areaId: 'sala' }, { id: 'light.sala_faretti', size: 'S' as const, areaId: 'sala' },
+      { id: 'light.cucina', size: 'S' as const, areaId: 'cucina' }], faces: [] }
+    const before = composeHomeView({ entities: rooms, registry, homeView, nowMs: NOW, connected: true })
+    const { 'light.sala_lampada': _gone, ...rest } = rooms
+    void _gone
+    const after = composeHomeView({ entities: rest, registry, homeView, nowMs: NOW, connected: true })
+    const place = (out: typeof before) => out.sections.flatMap((section) => section.items.map((item) => [section.id, item.entityId, item.col, item.row]))
+    expect(place(before)).toEqual([['sala', 'light.sala_lampada', 0, 0], ['sala', 'light.sala_faretti', 1, 0], ['cucina', 'light.cucina', 0, 0]])
+    expect(place(after)).toEqual(place(before))
+    expect(after.sections[0].title).toBe('Sala')
   })
 })

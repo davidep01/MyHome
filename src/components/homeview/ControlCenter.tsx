@@ -19,7 +19,7 @@ import { useUIStore } from '../../store/ui'
 import { cn } from '../../lib/utils'
 import { GuestModeButton } from './GuestModeButton'
 import { SceneRow } from '../layout/SceneRow'
-import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, groupNotifications } from './controlCenterModel'
+import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, GROUP_PREVIEW, groupNotifications, visibleNotifications } from './controlCenterModel'
 
 const nowMs = () => Date.now()
 
@@ -29,9 +29,6 @@ const THEME_CHOICES: { mode: ThemeMode; label: string }[] = [
   { mode: 'auto', label: 'Automatico' },
 ]
 
-/** Quante notifiche per gruppo prima di «e altre N». */
-const GROUP_PREVIEW = 4
-
 /**
  * Contenuto del Centro di controllo (ADR HomeView §1.4): Notifiche · Casa
  * (Spegni tutte le luci, scene, suggerimenti) · Schermo. Un blocco senza
@@ -40,6 +37,8 @@ const GROUP_PREVIEW = 4
 export function ControlCenter({ onClose, onCleanScreen, onCustomize }: { onClose: () => void; onCleanScreen: () => void; onCustomize?: () => void }) {
   const notifications = useNotifications()
   const groups = groupNotifications(notifications)
+  // Nessun avviso resta irraggiungibile: ogni gruppo si apre per intero con un tocco.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const { lightsOn, run: allLightsOff, pending, error } = useAllLightsOff()
   const scenes = useScenes()
   const insights = useInsights()
@@ -60,7 +59,7 @@ export function ControlCenter({ onClose, onCleanScreen, onCustomize }: { onClose
             <div key={group.type} className="hv-cc-group">
               <p className="hv-cc-group-title">{group.label} · {group.items.length}</p>
               <ul className="hv-cc-list">
-                {group.items.slice(0, GROUP_PREVIEW).map((n) => (
+                {visibleNotifications(group, expanded).map((n) => (
                   <li key={n.id}>
                     <button type="button" className="hv-cc-row" data-severity={n.severity} onClick={() => openEntity(n.entityId)}>
                       <span className="hv-cc-row-title">{n.title}</span>
@@ -69,7 +68,11 @@ export function ControlCenter({ onClose, onCleanScreen, onCustomize }: { onClose
                   </li>
                 ))}
               </ul>
-              {group.items.length > GROUP_PREVIEW && <p className="hv-cc-more">e altre {group.items.length - GROUP_PREVIEW}</p>}
+              {group.items.length > GROUP_PREVIEW && !expanded.has(group.type) && (
+                <button type="button" className="hv-cc-more" onClick={() => setExpanded((prev) => new Set(prev).add(group.type))}>
+                  Mostra tutte ({group.items.length - GROUP_PREVIEW} in più)
+                </button>
+              )}
             </div>
           ))}
         </section>
@@ -99,7 +102,7 @@ export function ControlCenter({ onClose, onCleanScreen, onCustomize }: { onClose
 
       <section className="hv-cc-section" aria-label="Preferenze">
         <GuestModeButton />
-        {onCustomize && <button className="hv-cc-action" onClick={onCustomize}>Personalizza · Aspetto widget</button>}
+        {onCustomize && <button className="hv-cc-action" onClick={onCustomize}>Aspetto della casa</button>}
       </section>
       <ScreenSection onCleanScreen={() => { onClose(); onCleanScreen() }} />
     </div>

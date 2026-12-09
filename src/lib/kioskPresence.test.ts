@@ -9,8 +9,8 @@ const run = (state: PresenceState, ...events: PresenceEvent[]) => events.reduce(
 
 describe('kioskPresence', () => {
   it('soglie di default: 45 / 180 / 120', () => {
-    expect(DEFAULT_PRESENCE_CONFIG).toEqual({ nearSeconds: 45, idleSeconds: 180, returnToFaceSeconds: 120 })
-    expect(presenceConfig({ nearSeconds: -1, idleSeconds: 60 })).toEqual({ nearSeconds: 45, idleSeconds: 60, returnToFaceSeconds: 120 })
+    expect(DEFAULT_PRESENCE_CONFIG).toEqual({ nearSeconds: 45, idleSeconds: 180 })
+    expect(presenceConfig({ nearSeconds: -1, idleSeconds: 60 })).toEqual({ nearSeconds: 45, idleSeconds: 60 })
   })
 
   it('near → far a 45 s → dim a 180 s, un passo per tick', () => {
@@ -64,16 +64,5 @@ describe('kioskPresence', () => {
     const off = run(initialPresence(0), { type: 'screenOff', at: 1 }, { type: 'tick', at: 999 * S })
     expect(off.mode).toBe('off')
     expect(run(off, { type: 'screenOn', at: 1000 * S }).mode).toBe('near')
-  })
-
-  it('dalla Casa si torna al quadrante dopo 120 s e in dim', () => {
-    let s = run(initialPresence(0), { type: 'navigate', at: 0, surface: 'home' })
-    s = run(s, { type: 'tick', at: 119 * S, presenceHeld: true })
-    expect(s.surface).toBe('home')
-    s = run(s, { type: 'tick', at: 120 * S })
-    expect(s.surface).toBe('face')
-    let d = run(initialPresence(0), { type: 'navigate', at: 0, surface: 'home' })
-    d = run(d, { type: 'tick', at: 1 * S }, { type: 'touch', at: 2 * S }, { type: 'navigate', at: 2 * S, surface: 'home' })
-    expect(d.surface).toBe('home')
   })
 })

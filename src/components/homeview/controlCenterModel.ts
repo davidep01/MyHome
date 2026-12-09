@@ -20,6 +20,14 @@ export function groupNotifications(notifications: readonly HANotification[]): No
     .filter((group) => group.items.length > 0)
 }
 
+/** Quante notifiche per gruppo prima di «Mostra tutte». */
+export const GROUP_PREVIEW = 4
+
+/** Righe visibili di un gruppo: le prime {@link GROUP_PREVIEW}, oppure tutte se il gruppo è aperto. */
+export function visibleNotifications(group: NotificationGroup, expanded: ReadonlySet<string>): HANotification[] {
+  return expanded.has(group.type) ? group.items : group.items.slice(0, GROUP_PREVIEW)
+}
+
 /** Etichetta del pulsante Controlli quando ci sono notifiche. */
 export function controlsLabel(count: number): string {
   return count > 0 ? `Apri i Controlli, ${count} ${count === 1 ? 'notifica' : 'notifiche'}` : 'Apri i Controlli'

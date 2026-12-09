@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import SIMI
 
 @Suite("SSE")
@@ -172,7 +173,6 @@ struct HomeViewTests {
         #expect(result.apiVersion == 2)
         #expect(result.sections?.first?.items.count == 1)
         #expect(result.sections?.first?.items.first?.rowSpan == 2)
-        #expect(result.faces?.map(\.kind) == ["clock"])
         #expect(result.appearance?.renderingMode == .tinted(.lavender))
     }
 
@@ -190,5 +190,140 @@ struct HomeViewTests {
         let presence = HAEntity(raw: .object(["entity_id": .string("binary_sensor.sala"), "state": .string("on"), "attributes": .object(["device_class": .string("occupancy")])]))
         #expect(kernel.guestMode(entityId: guest.id, entity: guest))
         #expect(kernel.isPersonal(presence))
+    }
+}
+
+@Suite("Salute di HA, copertine, immagini")
+struct HealthAndImageTests {
+    @Test @MainActor func errorEventMarksHADownAndSnapshotRestoresIt() {
+        let model = AppModel()
+        #expect(model.haConnected)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"error\",\"message\":\"HA non risponde\"}", id: nil), lastEventId: nil)
+        #expect(model.haConnected == false)
+        #expect(model.haDownSince != nil)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"snapshot\",\"entities\":[]}", id: nil), lastEventId: nil)
+        #expect(model.haConnected)
+        #expect(model.haDownSince == nil)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"error\"}", id: nil), lastEventId: nil)
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"delta\",\"changed\":[],\"removed\":[]}", id: nil), lastEventId: nil)
+        #expect(model.haConnected)
+    }
+
+    @Test @MainActor func restPollingRestoresHAHealth() {
+        let model = AppModel()
+        model.handle(SSEEvent(event: "states", data: "{\"type\":\"error\"}", id: nil), lastEventId: nil)
+        #expect(model.haConnected == false)
+        // Lo stream è giù ma il ripiego REST riceve stati validi: HA risponde.
+        model.applyPolledStates([])
+        #expect(model.haConnected)
+        #expect(model.haDownSince == nil)
+    }
+
+    @Test @MainActor func configReloadsAreQueuedAndNeverGoBackwards() async {
+        let model = AppModel()
+        let gate = Gates()
+        let old: JSONValue = .object(["layoutVersion": .number(1)])
+        let new: JSONValue = .object(["layoutVersion": .number(2)])
+        model.layoutFetcher = {
+            gate.calls += 1
+            if gate.calls == 1 { return await withCheckedContinuation { gate.layout = $0 } }
+            return new
+        }
+        // Primo ping: la risposta (vecchia) tarda.
+        let first = Task { await model.reloadLayout() }
+        await until { gate.layout != nil }
+        // Secondo ping mentre il primo è in volo: non parte in parallelo, si accoda.
+        await model.reloadLayout()
+        #expect(gate.calls == 1)
+        gate.layout?.resume(returning: old)
+        await first.value
+        #expect(gate.calls == 2)
+        #expect(model.currentLayout == new)
+    }
+
+    @Test @MainActor func lateArtworkOfPreviousRevisionNeverReplacesTheNewOne() async throws {
+        let model = AppModel()
+        try #require(model.kernel != nil)
+        let gate = Gates()
+        let artwork = ArtworkModel()
+        artwork.loader = { request in await withCheckedContinuation { gate.images[request.cacheKey] = $0 } }
+        let imageA = UIImage(), imageB = UIImage()
+        // Stesso brano e stesso URL sorgente, revisione 1 e poi 2: due richieste distinte.
+        artwork.show(contentKey: "brano", sources: ["/cover.jpg"], playerId: "media_player.sala", revision: "1", model: model)
+        await until { gate.images.count == 1 }
+        let keyA = try #require(gate.images.keys.first)
+        artwork.show(contentKey: "brano", sources: ["/cover.jpg"], playerId: "media_player.sala", revision: "2", model: model)
+        await until { gate.images.count == 2 }
+        let keyB = try #require(gate.images.keys.first { $0 != keyA })
+        #expect(artwork.image(for: "brano") == nil)
+        // A (vecchia) arriva prima di B: non si mostra come copertina della revisione 2.
+        gate.images[keyA]?.resume(returning: imageA)
+        await until { artwork.settledRequests == 1 }
+        #expect(artwork.settledRequests == 1)
+        #expect(artwork.image(for: "brano") == nil)
+        gate.images[keyB]?.resume(returning: imageB)
+        await until { artwork.image(for: "brano") != nil }
+        #expect(artwork.image(for: "brano") === imageB)
+    }
+
+    @Test @MainActor func lateArtworkArrivingAfterTheNewOneDoesNotOverwriteIt() async throws {
+        let model = AppModel()
+        try #require(model.kernel != nil)
+        let gate = Gates()
+        let artwork = ArtworkModel()
+        artwork.loader = { request in await withCheckedContinuation { gate.images[request.cacheKey] = $0 } }
+        let imageA = UIImage(), imageB = UIImage()
+        artwork.show(contentKey: "brano", sources: ["/cover.jpg"], playerId: "media_player.sala", revision: "1", model: model)
+        await until { gate.images.count == 1 }
+        let keyA = try #require(gate.images.keys.first)
+        artwork.show(contentKey: "brano", sources: ["/cover.jpg"], playerId: "media_player.sala", revision: "2", model: model)
+        await until { gate.images.count == 2 }
+        let keyB = try #require(gate.images.keys.first { $0 != keyA })
+        gate.images[keyB]?.resume(returning: imageB)
+        await until { artwork.image(for: "brano") != nil }
+        gate.images[keyA]?.resume(returning: imageA)
+        await until { artwork.settledRequests == 2 }
+        #expect(artwork.settledRequests == 2)
+        #expect(artwork.image(for: "brano") === imageB)
+    }
+
+    @Test func artworkCacheKeyChangesWithRevision() {
+        let client = BackendClient(base: URL(string: "http://simi.local:3001")!)
+        let source = "/api/media_player_proxy/x"
+        let a = ArtworkModel.cacheKey(source: source, client: client, playerId: "media_player.sala", revision: "1")
+        let b = ArtworkModel.cacheKey(source: source, client: client, playerId: "media_player.sala", revision: "2")
+        #expect(a != b)
+        #expect(a == ArtworkModel.cacheKey(source: source, client: client, playerId: "media_player.sala", revision: "1"))
+    }
+
+    @Test func downscaleLimitsLongestSide() throws {
+        let size = CGSize(width: 3000, height: 3000)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+        }
+        let image = try #require(ImageDecoding.downscaled(data))
+        let cg = try #require(image.cgImage)
+        #expect(max(cg.width, cg.height) <= 1200)
+        #expect(ImageDecoding.downscaled(Data([1, 2, 3])) == nil)
+    }
+}
+
+/// Punti di sospensione controllati dai test (tutto sul MainActor).
+@MainActor
+final class Gates {
+    var calls = 0
+    var layout: CheckedContinuation<JSONValue, Never>?
+    var images: [String: CheckedContinuation<UIImage?, Never>] = [:]
+}
+
+/// Lascia girare i task sul MainActor finché la condizione vale (al massimo ~200 giri).
+@MainActor
+func until(_ condition: () -> Bool) async {
+    for _ in 0..<200 {
+        if condition() { return }
+        await Task.yield()
     }
 }

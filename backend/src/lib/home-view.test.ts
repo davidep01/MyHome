@@ -50,6 +50,14 @@ describe('validateHomeView', () => {
     const r = bad({ nearSeconds: 1 })
     expect(!r.ok && r.error).toMatch(/nearSeconds/)
   })
+  it('la stanza ricordata di un preferito è facoltativa e solo uno slug di area', () => {
+    const ok = validateHomeView({ ...base(), faces: [], favorites: [{ id: 'light.a', size: 'S', areaId: 'sala_2' }, { id: 'light.b', size: 'S' }] })
+    expect(ok.ok && ok.value.favorites).toEqual([{ id: 'light.a', size: 'S', areaId: 'sala_2' }, { id: 'light.b', size: 'S' }])
+    expect(bad({ favorites: [{ id: 'light.a', size: 'S', areaId: '_other' }] }).ok).toBe(false)
+    expect(bad({ favorites: [{ id: 'light.a', size: 'S', areaId: '../x' }] }).ok).toBe(false)
+    expect(bad({ favorites: [{ id: 'light.a', size: 'S', areaId: 7 }] }).ok).toBe(false)
+    expect(bad({ favorites: [{ id: 'light.a', size: 'S', areaId: 'x'.repeat(65) }] }).ok).toBe(false)
+  })
 })
 
 describe('kioskViolation', () => {

@@ -56,8 +56,9 @@ struct RootView: View {
             DoorbellOverlay(ring: ring)
         }
         .onChange(of: scenePhase) { _, phase in
-            // Al ritorno dallo screensaver o dalla Home di tvOS si riparte da dati freschi.
-            if phase == .active, model.phase == .ready, model.transport != .stream { model.start() }
+            // Al ritorno dallo screensaver o dalla Home di tvOS si riparte sempre da dati freschi:
+            // una connessione sospesa può restare marcata `.stream`. `start()` ferma i task precedenti.
+            if phase == .active, model.phase == .ready { model.start() }
         }
     }
 }

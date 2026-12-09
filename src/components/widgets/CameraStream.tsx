@@ -56,14 +56,14 @@ interface CameraStreamProps {
    */
   liveAllowed?: boolean
   onFeedChange?: (feed: CameraFeedState) => void
-  /** Flussi e istantanee sospesi dal chiamante (quadrante non in primo piano, schermo spento). */
+  /** Flussi e istantanee sospesi dal chiamante (scheda non in primo piano, notte, schermo spento). */
   suspended?: boolean
   /** Intervallo di aggiornamento delle istantanee (default 10 s; `dim`: 60 s). */
   snapshotIntervalMs?: number
   snapshotDelayMs?: number
   /**
-   * Visibilità decisa dal chiamante (griglie fisse, come il quadrante Videocamere:
-   * le tessere non scorrono, quindi vale lo stato del quadrante). Se assente si usa l'IntersectionObserver.
+   * Visibilità decisa dal chiamante (griglie fisse, come la fila Videocamere:
+   * le tessere non scorrono, quindi vale lo stato della fila). Se assente si usa l'IntersectionObserver.
    */
   inView?: boolean
 }

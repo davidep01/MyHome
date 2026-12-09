@@ -26,6 +26,8 @@ type HaStreamEvent = (
   | { type: 'status'; connected: boolean; message?: string }
   | { type: 'delta'; changed: HassEntity[]; removed: string[] }
   | { type: 'error'; message: string }
+  // Ping di cambio config (solo TV): il web ha già /api/config/stream, qui si ignora.
+  | { type: 'config' }
   | { type: 'doorbell-test'; doorbellId: string }
   | { type: 'kiosk-command'; commandId: string; target: string; command: string; value?: number | string }
   | ({ type: 'alarm-test' } & AlarmTestRemoteState)

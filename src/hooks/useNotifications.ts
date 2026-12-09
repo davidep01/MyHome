@@ -4,6 +4,7 @@ import type { HassEntities } from 'home-assistant-js-websocket'
 import { useEntityStore } from '../store/entities'
 import { entityName } from '../components/widgets/utils/mapEntityToWidgetCard'
 import { isRelevantUnavailableEntity } from '../lib/entityCuration'
+import { isNight, OPENING_CLASSES } from '../lib/composer'
 import { useDashboardEntityCuration } from './useDashboardEntityCuration'
 import { useTabletLayout } from './useTabletLayout'
 import { isConfiguredEntity } from '../lib/entityVisibility'
@@ -19,7 +20,6 @@ export interface HANotification {
   severity: 'critical' | 'warning' | 'info'
 }
 
-const OPENING_CLASSES = new Set(['door', 'window', 'garage_door', 'opening'])
 
 export function notificationsFromEntities(
   entities: HassEntities,
@@ -32,6 +32,8 @@ export function notificationsFromEntities(
      */
     isConfigured?: (entityId: string) => boolean
     guestMode?: boolean
+    /** Ora di riferimento per le regole notturne (default: adesso). */
+    now?: Date
   } = {},
 ): HANotification[] {
   const notifications: HANotification[] = []
@@ -49,6 +51,18 @@ export function notificationsFromEntities(
           severity: 'info',
         })
         continue
+      }
+
+      // Stesse P0 del composer: ciò che «Adesso» riassume in «Altri N avvisi» si ritrova qui.
+      if (entityId.startsWith('alarm_control_panel.') && entity.state === 'triggered') {
+        notifications.push({ id: `safety-${entityId}`, type: 'safety', title: entityName(entity), message: 'Allarme in corso', entityId, severity: 'critical' })
+      }
+      if (entityId.startsWith('siren.') && entity.state === 'on') {
+        notifications.push({ id: `safety-${entityId}`, type: 'safety', title: entityName(entity), message: 'Sirena attiva', entityId, severity: 'critical' })
+      }
+      // Come nel composer: di giorno una serratura aperta è normale, di notte è un avviso.
+      if (entityId.startsWith('lock.') && entity.state === 'unlocked' && isNight(options.now ?? new Date())) {
+        notifications.push({ id: `lock-${entityId}`, type: 'safety', title: entityName(entity), message: 'Serratura aperta di notte', entityId, severity: 'warning' })
       }
 
       const deviceClass = String(entity.attributes?.device_class ?? '')
@@ -77,7 +91,7 @@ export function notificationsFromEntities(
           id: `opening-${entityId}`,
           type: 'safety',
           title: entityName(entity),
-          message: 'Porta o finestra aperta',
+          message: deviceClass === 'gate' ? 'Cancello aperto' : 'Porta o finestra aperta',
           entityId,
           severity: 'warning',
         })

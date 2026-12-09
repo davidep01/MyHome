@@ -25,47 +25,34 @@ describe('binding della presenza (timer finti)', () => {
     target = new EventTarget()
     env = { presenceHeld: false, forceWake: false, screenOff: false, dimEnabled: true }
     wake = vi.fn<(reason: WakeReason) => boolean>(() => true)
-    useHomeViewStore.setState({ faceIndex: 0, startFaceIndex: 0, returnedAt: 0, controlOpen: false })
+    useHomeViewStore.setState({ resetAt: 0, controlOpen: false })
   })
   afterEach(() => {
     stop?.()
     vi.useRealTimers()
   })
 
-  it('near → far dopo nearSeconds, → dim dopo idleSeconds; in dim si torna al quadrante iniziale', () => {
+  it('near → far dopo nearSeconds, → dim dopo idleSeconds; il reset avviene solo entrando in dim', () => {
     start()
-    state().setStartFaceIndex(1)
-    state().setFaceIndex(3)
+    state().setControlOpen(true)
     vi.advanceTimersByTime(50_000)
     expect(state().presence.mode).toBe('far')
+    expect(state().resetAt).toBe(0)
+    expect(state().controlOpen).toBe(true)
     vi.advanceTimersByTime(135_000)
     expect(state().presence.mode).toBe('dim')
-    expect(state().faceIndex).toBe(1)
-    expect(state().presence.surface).toBe('face')
-    expect(state().returnedAt).toBeGreaterThan(0)
+    expect(state().resetAt).toBe(1)
+    expect(state().controlOpen).toBe(false)
   })
 
-  it('dalla Casa si torna al quadrante dopo returnToFaceSeconds senza tocchi (chiude i dettagli)', () => {
+  it('in near e far la schermata non si azzera mai da sola, nemmeno dopo minuti di uso', () => {
     start()
-    state().setStartFaceIndex(2)
-    state().setFaceIndex(0)
-    state().navigate('home', Date.now())
-    vi.advanceTimersByTime(110_000)
-    expect(state().presence.surface).toBe('home')
-    expect(state().returnedAt).toBe(0)
-    vi.advanceTimersByTime(14_000)
-    expect(state().presence.surface).toBe('face')
-    expect(state().returnedAt).toBe(1)
-    expect(state().faceIndex).toBe(2)
-  })
-
-  it('un tocco in Casa riavvia il conto: niente ritorno', () => {
-    start()
-    state().navigate('home', Date.now())
-    vi.advanceTimersByTime(100_000)
-    target.dispatchEvent(new Event('pointerdown'))
-    vi.advanceTimersByTime(100_000)
-    expect(state().presence.surface).toBe('home')
+    for (let i = 0; i < 20; i += 1) {
+      vi.advanceTimersByTime(8_000)
+      target.dispatchEvent(new Event('pointerdown'))
+    }
+    expect(state().presence.mode).toBe('near')
+    expect(state().resetAt).toBe(0)
   })
 
   it('con il sensore HA di presenza acceso non si va in dim', () => {

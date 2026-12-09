@@ -42,6 +42,7 @@ export function StatusHeader({
   contextTitle,
   cameraRowVisible,
   onCameraRowToggle,
+  trailing,
 }: {
   userName?: string
   alerts: HomeChip[]
@@ -55,6 +56,8 @@ export function StatusHeader({
   /** Comando della fila di monitoraggio globale; omesso nelle viste senza camere fisse. */
   cameraRowVisible?: boolean
   onCameraRowToggle?: () => void
+  /** Estremità destra della riga (nella shell HomeView: il Centro di controllo). */
+  trailing?: ReactNode
 }) {
   const inHomeViewShell = useInHomeViewShell()
   const { time, date, now } = useClock()
@@ -125,9 +128,58 @@ export function StatusHeader({
     return () => clearTimeout(timer)
   }, [energyRisk, energyWindow, totalPowerKw])
 
+  // Una sola indicazione per schermata: qui il testo, sulle tessere-misura solo il glifo.
+  // Nella shell HomeView stanno nella riga dell'header (scorrevole): non aggiungono mai righe.
+  const notices = (
+    <>
+    {staleLabel && (
+    <p role="status" className={cn('flex min-h-6 items-center gap-1.5 text-[13px] font-normal text-[var(--ink-secondary)]', inHomeViewShell && 'shrink-0 whitespace-nowrap')}>
+      <Clock3 size={14} className="shrink-0" aria-hidden="true" />
+      <span>Valori non aggiornati · {staleLabel}</span>
+    </p>
+  )}
+  {visibleAlerts.length > 0 && (
+    <div className={cn('flex min-w-0 items-stretch gap-2', inHomeViewShell ? 'shrink-0 items-center' : 'flex-col sm:flex-row sm:flex-wrap sm:items-center')}>
+      {visibleAlerts.map((chip) => (
+        <div
+          key={chip.id}
+          className={cn(
+            'flex min-h-11 min-w-0 items-center gap-1.5 rounded-[22px] pl-4 text-[13px] font-semibold transition sm:text-sm',
+              inHomeViewShell ? 'shrink-0 whitespace-nowrap' : 'w-full max-w-full sm:w-auto',
+            chip.action ? 'pr-1.5' : 'pr-4',
+            // Testo ≥4.5:1 sulla tinta in entrambi i temi (D6).
+            chip.severity === 'danger' ? 'bg-red-500/12 text-red-800 dark:text-red-300'
+              : chip.severity === 'warn' ? 'bg-orange-500/12 text-orange-800 dark:text-orange-300'
+                : 'bg-[var(--fill-muted)] text-[var(--ink-secondary)]',
+          )}
+        >
+          <button type="button" onClick={() => onAlertTap(chip)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left leading-tight active:scale-[0.98]">
+            {chip.severity === 'danger' ? <ShieldAlert size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+            <span className="min-w-0">{chip.label}</span>
+          </button>
+          {chip.action && onAlertAction && (
+            <button
+              type="button"
+              onClick={() => { void runAction(chip) }}
+              disabled={pendingAction !== null}
+              aria-busy={pendingAction === chip.id}
+              className="tap-target min-h-11 min-w-11 shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#1d1d1f] shadow-sm transition active:scale-95"
+            >
+              {pendingAction === chip.id && <LoaderCircle size={14} className="mr-1 inline animate-spin" aria-hidden="true" />}
+              {pendingAction === chip.id ? 'Esecuzione…' : chip.action.label}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  )}
+  {actionError && <p role="alert" className={cn('text-sm font-semibold text-red-700', inHomeViewShell && 'shrink-0 whitespace-nowrap')}>{actionError}</p>}
+    </>
+  )
+
   return (
-    <header className="min-w-0 shrink-0 space-y-2">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+    <header className={cn('min-w-0 shrink-0', inHomeViewShell ? 'hv-header' : 'space-y-2')}>
+      <div className={cn('flex min-w-0 items-center', inHomeViewShell ? 'h-full gap-3' : 'flex-wrap justify-between gap-2')}>
         <div className="flex min-w-0 items-center gap-4">
         <button
           type="button"
@@ -138,7 +190,7 @@ export function StatusHeader({
         >
           <div className="flex min-w-0 items-baseline gap-2.5 sm:gap-3">
             <span className="shrink-0 text-[clamp(24px,4vw,36px)] font-light leading-none text-[var(--ink)] tabular-nums">{time}</span>
-            <span className="min-w-0 text-sm capitalize leading-snug text-[var(--ink-secondary)] sm:text-base">{date}</span>
+            <span className={cn('min-w-0 text-sm capitalize leading-snug text-[var(--ink-secondary)] sm:text-base', inHomeViewShell && 'truncate whitespace-nowrap')}>{date}</span>
           </div>
           {!inHomeViewShell && <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p className="break-words text-xl font-semibold leading-tight text-[#1d1d1f] dark:text-white">
@@ -148,8 +200,13 @@ export function StatusHeader({
         </button>
         </div>
 
+        {inHomeViewShell && <div className="hv-header-notices" role="group" aria-label="Avvisi">{notices}</div>}
+
         <div
-          className="flex min-h-14 max-w-full flex-wrap items-center gap-y-2 rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--fill-subtle)]"
+          className={cn(
+            'flex min-h-14 items-center rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--fill-subtle)]',
+            inHomeViewShell ? 'hv-header-status min-w-0 shrink overflow-x-auto' : 'max-w-full flex-wrap gap-y-2',
+          )}
           aria-label="Stato temperature, energia e notifiche"
         >
           <StatusTemperature
@@ -211,50 +268,10 @@ export function StatusHeader({
             </>
           )}
         </div>
+        {trailing}
       </div>
 
-      {/* Una sola indicazione per schermata: qui il testo, sulle tessere-misura solo il glifo. */}
-      {staleLabel && (
-        <p role="status" className="flex min-h-6 items-center gap-1.5 text-[13px] font-normal text-[var(--ink-secondary)]">
-          <Clock3 size={14} className="shrink-0" aria-hidden="true" />
-          <span>Valori non aggiornati · {staleLabel}</span>
-        </p>
-      )}
-      {visibleAlerts.length > 0 && (
-        <div className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          {visibleAlerts.map((chip) => (
-            <div
-              key={chip.id}
-              className={cn(
-                'flex min-h-11 w-full max-w-full min-w-0 items-center gap-1.5 rounded-[22px] pl-4 text-[13px] font-semibold transition sm:w-auto sm:text-sm',
-                chip.action ? 'pr-1.5' : 'pr-4',
-                // Testo ≥4.5:1 sulla tinta in entrambi i temi (D6).
-                chip.severity === 'danger' ? 'bg-red-500/12 text-red-800 dark:text-red-300'
-                  : chip.severity === 'warn' ? 'bg-orange-500/12 text-orange-800 dark:text-orange-300'
-                    : 'bg-[var(--fill-muted)] text-[var(--ink-secondary)]',
-              )}
-            >
-              <button type="button" onClick={() => onAlertTap(chip)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left leading-tight active:scale-[0.98]">
-                {chip.severity === 'danger' ? <ShieldAlert size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
-                <span className="min-w-0">{chip.label}</span>
-              </button>
-              {chip.action && onAlertAction && (
-                <button
-                  type="button"
-                  onClick={() => { void runAction(chip) }}
-                  disabled={pendingAction !== null}
-                  aria-busy={pendingAction === chip.id}
-                  className="tap-target min-h-11 min-w-11 shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#1d1d1f] shadow-sm transition active:scale-95"
-                >
-                  {pendingAction === chip.id && <LoaderCircle size={14} className="mr-1 inline animate-spin" aria-hidden="true" />}
-                  {pendingAction === chip.id ? 'Esecuzione…' : chip.action.label}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {actionError && <p role="alert" className="text-sm font-semibold text-red-700">{actionError}</p>}
+      {!inHomeViewShell && notices}
       <WallboxDetailSheet
         open={wallboxOpen}
         onClose={() => setWallboxOpen(false)}

@@ -115,7 +115,7 @@ function nameKey(name: string): string {
 }
 
 /**
- * Nomi delle card di UNA lista (Casa, stanza, quadrante), mai uguali fra loro
+ * Nomi delle card di UNA lista (Casa, stanza, categoria), mai uguali fra loro
  * (D4). PURO: lo usa anche il kernel Apple TV. La pulizia di `displayName`
  * (stanza tolta, parole doppie, suffissi) si applica solo finché non crea
  * collisioni; due card che finirebbero con lo stesso nome risalgono, insieme,

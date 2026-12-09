@@ -9,11 +9,10 @@ describe('notte HomeView', () => {
     expect(nightByLux(true, 26)).toBe(false)
     for (const lux of [null, NaN, -1]) expect(nightByLux(true, lux)).toBe(false)
   })
-  it('si applica solo ai quadranti lontano; il primo tocco ripristina la resa normale', () => {
-    expect(nightRendering('auto', true, 'far', 'face')).toBe(true)
-    expect(nightRendering('auto', true, 'dim', 'face')).toBe(true)
-    expect(nightRendering('auto', true, 'near', 'face')).toBe(false)
-    expect(nightRendering('auto', true, 'far', 'home')).toBe(false)
-    expect(nightRendering('off', true, 'far', 'face')).toBe(false)
+  it('si applica solo con la casa lontana o in riposo; il primo tocco ripristina la resa normale', () => {
+    expect(nightRendering('auto', true, 'far')).toBe(true)
+    expect(nightRendering('auto', true, 'dim')).toBe(true)
+    expect(nightRendering('auto', true, 'near')).toBe(false)
+    expect(nightRendering('off', true, 'far')).toBe(false)
   })
 })

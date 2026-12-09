@@ -76,7 +76,8 @@ export interface ComposeOptions {
   maxHero?: number
 }
 
-const OPENING_CLASSES = new Set(['door', 'window', 'garage_door', 'opening', 'gate'])
+/** Classi di apertura: condivise con le notifiche, così ciò che «Adesso» riassume si ritrova nel Centro. */
+export const OPENING_CLASSES: ReadonlySet<string> = new Set(['door', 'window', 'garage_door', 'opening', 'gate'])
 const DANGER_CLASSES = new Set(['smoke', 'gas', 'carbon_monoxide', 'moisture', 'safety'])
 const ACTIVE_HVAC = new Set(['heating', 'cooling', 'drying'])
 const BUSY_STATES = new Set(['cleaning', 'returning', 'mowing', 'opening', 'closing'])
@@ -95,7 +96,8 @@ function changedMs(e: ComposerEntity): number {
   return Number.isFinite(t) ? t : 0
 }
 
-function isNight(now: Date): boolean {
+/** Fascia notturna (22–6) in cui una serratura aperta è un avviso di sicurezza. */
+export function isNight(now: Date): boolean {
   const h = now.getHours()
   return h >= 22 || h < 6
 }
@@ -444,7 +446,10 @@ export function composeHome(entities: ComposerEntity[], opts: ComposeOptions): C
     seenAreaDomains.add(bucket)
     return true
   })
-  const selected = ordered.slice(0, maxHero)
+  // Le P0 di sicurezza non si tagliano mai: chi conta gli avvisi (Adesso, riepilogo
+  // «Altri N avvisi») deve vederli tutti. Il tetto vale solo per il resto.
+  const safetyCount = ordered.filter((candidate) => candidate.priority === 0).length
+  const selected = ordered.slice(0, Math.max(maxHero, safetyCount))
   // Il canvas kiosk è 3 colonne × 6 sotto-righe. Questi pattern saturano
   // esattamente lo spazio per 1–4 contenuti, evitando card oltre il clipping.
   const fittedSizes: HeroVisualSize[] | undefined = selected.length === 1 ? ['L']

@@ -9,9 +9,6 @@ struct KernelHomeInput: Encodable {
     var groups: JSONValue? = nil
     var deviceId: String? = nil
     var guestMode: Bool = false
-    var weather: JSONValue? = nil
-    var calendar: JSONValue? = nil
-    var photos: JSONValue? = nil
     var deviceOverrides: JSONValue?
     var hiddenEntities: [String]
     var doorbells: JSONValue?
@@ -38,7 +35,6 @@ struct KernelHomeOutput: Decodable, Equatable {
     let sections: [FavoriteSection]?
     let adesso: [HeroSlot]?
     let categories: [HomeCategory]?
-    let faces: [FaceModel]?
     let appearance: TileAppearanceModel?
     let guestMode: Bool?
     let scenes: [TvCard]?
@@ -330,22 +326,4 @@ struct HomeCategory: Decodable, Equatable, Identifiable {
     let summary: String
     let entityIds: [String]
     let activeCount: Int
-}
-struct FaceModel: Decodable, Equatable, Identifiable {
-    struct Widget: Decodable, Equatable, Identifiable {
-        let id: String
-        let title: String
-        let value: String
-        let entityId: String?
-    }
-    let id: String
-    let kind: String
-    let style: String?
-    let title: String
-    let cols: Int
-    let rows: Int
-    let slots: [HeroSlot]
-    let cameraIds: [String]
-    let widgets: [Widget]
-    let photoUrl: String?
 }

@@ -11,33 +11,69 @@ final class ArtworkModel {
     private(set) var state = ArtworkState.initial
     private var images: [String: UIImage] = [:]
     private var order: [String] = []
-    private var inFlight: (contentKey: String, url: String)?
+    private var inFlight: ArtworkRequest?
     private var loadTask: Task<Void, Never>?
     private var ticker: Task<Void, Never>?
     private weak var model: AppModel?
     private var playerId = ""
     private var revision: String?
+    /// Solo per i test: sostituisce la rete.
+    var loader: ((ArtworkRequest) async -> UIImage?)?
+    /// Solo per i test: richieste concluse (anche quelle scartate perché tardive).
+    private(set) var settledRequests = 0
+
+    /// Richiesta immutabile: contenuto, sorgente, URL finale e chiave di cache sono fissati
+    /// PRIMA di partire, così una risposta tardiva non si salva mai sotto la revisione corrente.
+    struct ArtworkRequest: Equatable, Sendable {
+        let contentKey: String
+        let source: String
+        let cacheKey: String
+        let url: URL?
+    }
 
     /// Immagine visibile per QUESTO contenuto; nil = segnaposto.
     func image(for contentKey: String) -> UIImage? {
-        guard state.contentKey == contentKey, let url = state.shownUrl else { return nil }
-        return images[url]
+        guard state.contentKey == Self.reducerKey(contentKey, revision: revision), let url = state.shownUrl else { return nil }
+        return images[cacheKey(for: url)]
     }
 
     var slow: Bool { state.slow }
 
+    /// Chiave di cache = URL finale richiesto al proxy (include entità e revisione):
+    /// lo stesso URL sorgente con revisione nuova non riusa la copertina vecchia.
+    private func cacheKey(for source: String) -> String {
+        Self.cacheKey(source: source, client: model?.client, playerId: playerId, revision: revision)
+    }
+
+    nonisolated static func cacheKey(source: String, client: BackendClient?, playerId: String, revision: String?) -> String {
+        if source.hasPrefix("data:") { return source }
+        guard let client else { return "\(playerId)|\(revision ?? "")|\(source)" }
+        return client.imageURL(source, entityId: playerId, revision: revision).absoluteString
+    }
+
     func show(_ item: NowPlaying?, model: AppModel) {
-        self.model = model
         guard let item else {
-            dispatch(["type": .string("content"), "contentKey": .string(""), "sources": .array([]), "now": .number(Self.nowMs)])
+            show(contentKey: "", sources: [], playerId: playerId, revision: revision, model: model)
             return
         }
-        playerId = item.playerId
-        revision = item.artwork?.revision
+        show(contentKey: item.contentKey, sources: item.artwork?.sources ?? [], playerId: item.playerId, revision: item.artwork?.revision, model: model)
+    }
+
+    /// Per il riduttore una revisione nuova è un contenuto nuovo: la copertina vecchia sparisce
+    /// subito e le risposte della revisione precedente vengono scartate.
+    nonisolated static func reducerKey(_ contentKey: String, revision: String?) -> String {
+        guard !contentKey.isEmpty, let revision, !revision.isEmpty else { return contentKey }
+        return "\(contentKey)#\(revision)"
+    }
+
+    func show(contentKey: String, sources: [String], playerId: String, revision: String?, model: AppModel) {
+        self.model = model
+        self.playerId = playerId
+        self.revision = revision
         dispatch([
             "type": .string("content"),
-            "contentKey": .string(item.contentKey),
-            "sources": .array((item.artwork?.sources ?? []).map(JSONValue.string)),
+            "contentKey": .string(Self.reducerKey(contentKey, revision: revision)),
+            "sources": .array(sources.map(JSONValue.string)),
             "now": .number(Self.nowMs),
         ])
     }
@@ -57,21 +93,27 @@ final class ArtworkModel {
             loadTask?.cancel(); loadTask = nil; inFlight = nil
             return
         }
-        if inFlight?.contentKey == key, inFlight?.url == pending { return }
-        if images[pending] != nil {
+        let request = ArtworkRequest(contentKey: key, source: pending, cacheKey: cacheKey(for: pending),
+                                     url: pending.hasPrefix("data:") ? nil : model?.client?.imageURL(pending, entityId: playerId, revision: revision))
+        if inFlight == request { return }
+        if images[request.cacheKey] != nil {
             inFlight = nil
             dispatch(["type": .string("loaded"), "contentKey": .string(key), "url": .string(pending)])
             return
         }
-        inFlight = (key, pending)
+        inFlight = request
         // Non si annulla la richiesta precedente: se arriva tardi, il kernel la scarta.
         loadTask = Task { [weak self] in
             guard let self else { return }
-            let image = await self.load(pending)
-            // Ogni risposta porta il SUO contenuto e URL: se è tardiva il kernel la ignora.
-            if self.inFlight?.contentKey == key, self.inFlight?.url == pending { self.inFlight = nil }
+            let image: UIImage?
+            if let loader = self.loader { image = await loader(request) } else { image = await self.load(request) }
+            defer { self.settledRequests += 1 }
+            if self.inFlight == request { self.inFlight = nil }
+            // Revisione cambiata nel frattempo: la risposta è scartata, nemmeno messa in cache
+            // (con un tetto di tre immagini potrebbe espellere la copertina corrente).
+            guard request.cacheKey == self.cacheKey(for: request.source) else { return }
             if let image {
-                self.remember(image, for: pending)
+                self.remember(image, for: request.cacheKey)
                 self.dispatch(["type": .string("loaded"), "contentKey": .string(key), "url": .string(pending)])
             } else {
                 self.dispatch(["type": .string("failed"), "contentKey": .string(key), "url": .string(pending), "now": .number(Self.nowMs)])
@@ -93,18 +135,16 @@ final class ArtworkModel {
         images[url] = image
         order.removeAll { $0 == url }
         order.append(url)
-        while order.count > 8 { images[order.removeFirst()] = nil }
+        while order.count > 3 { images[order.removeFirst()] = nil }
     }
 
-    private func load(_ source: String) async -> UIImage? {
-        if source.hasPrefix("data:"), let comma = source.firstIndex(of: ",") {
-            let payload = String(source[source.index(after: comma)...])
-            return Data(base64Encoded: payload).flatMap(UIImage.init(data:))
+    private func load(_ request: ArtworkRequest) async -> UIImage? {
+        if request.source.hasPrefix("data:"), let comma = request.source.firstIndex(of: ",") {
+            let payload = String(request.source[request.source.index(after: comma)...])
+            return Data(base64Encoded: payload).flatMap { ImageDecoding.downscaled($0) }
         }
-        guard let client = model?.client else { return nil }
-        let url = client.imageURL(source, entityId: playerId, revision: revision)
-        guard let (data, _) = try? await client.image(url) else { return nil }
-        return UIImage(data: data)
+        guard let url = request.url, let client = model?.client, let (data, _) = try? await client.image(url) else { return nil }
+        return ImageDecoding.downscaled(data)
     }
 }
 

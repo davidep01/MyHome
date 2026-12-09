@@ -8,14 +8,8 @@
 .hv-customize button { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; gap: 8px; border-radius: var(--radius-sm); padding: 8px 12px; color: var(--ink); background: var(--fill-muted); }
 .hv-customize button:disabled { opacity: .4; }
 .hv-customize button[aria-pressed='true'] { color: var(--action-blue); background: var(--fill-subtle); outline: 1px solid var(--action-blue); }
-.hv-customize-list { margin: 0; padding: 0; list-style: none; }
-.hv-customize-list li { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
-.hv-customize-select { flex: 1; min-width: 0 !important; justify-content: flex-start !important; }
-.hv-customize-add { display: flex; gap: 8px; margin-block: 14px; }
 .hv-customize fieldset { border: 0; min-width: 0; padding: 0; margin: 14px 0; }
 .hv-customize legend { font-weight: 600; }
-.hv-customize .hv-customize-check { flex-direction: row; align-items: center; min-height: 44px; gap: 12px; margin: 0; overflow-wrap: anywhere; }
-.hv-customize-check input { width: 24px; height: 24px; accent-color: var(--action-blue); }
 .hv-customize-note { color: var(--ink-secondary); font-size: 17px; }
 .hv-customize-preview { margin-top: 20px; max-width: 320px; }
 .hv-customize-preview .widget-card-shell { padding: 20px; min-height: 160px; border-radius: var(--radius-card); display: flex; flex-direction: column; gap: 12px; }
